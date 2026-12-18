@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>Dynamic Notch</string>
+	<key>CFBundleExecutable</key>
+	<string>Dynamic Notch</string>
+	<key>CFBundleIdentifier</key>
+	<string>local.isla</string>
+	<key>CFBundleName</key>
+	<string>Dynamic Notch</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.15</string>
+	<key>CFBundleVersion</key>
+	<string>15</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>15.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>es</string>
+		<string>en</string>
+	</array>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Dynamic Notch muestra la portada de lo que suena, controla Música y Spotify, lee los archivos que seleccionas en Finder para guardarlos en el Estante o enviarlos por AirDrop, y guarda tus notas rápidas en Notas.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Dynamic Notch mide el sonido que reproduce tu Mac para mover el visualizador al ritmo de la música. No graba ni guarda nada.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Dynamic Notch muestra tu próximo evento y te avisa 5 minutos antes de que empiece.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Dynamic Notch te muestra tu cámara en la pestaña Espejo para que puedas verte. No graba ni guarda nada.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Dynamic Notch muestra tus recordatorios de hoy y te deja marcarlos como hechos.</string>
+</dict>
+</plist>

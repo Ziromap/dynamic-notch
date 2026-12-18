@@ -1,0 +1,38 @@
+# Dynamic Notch (antes Isla)
+
+Réplica de la isla dinámica para el notch de un MacBook Air M3 (macOS 27, pantalla LCD).
+App de barra de menú (sin icono en el Dock) que dibuja una forma negra sobre el notch y
+se expande con animación al pasar el cursor.
+
+**MVP por fases:** 1) isla base · 2) batería · 3) música · 4) pulido (pantalla completa, ajustes).
+
+## Comandos
+
+- Compilar: `swift build`
+- Pruebas: `swift test`
+- Ejecutar: `swift run Isla` (salir desde el icono de cápsula en la barra de menú)
+- Ejecutar ya expandida (para capturas): `ISLA_EXPANDED=1 swift run Isla`
+- Empaquetar como app: `scripts/bundle.sh --open` (en `build/`) · instalar en Aplicaciones: `scripts/bundle.sh --install` · DMG para compartir: `scripts/bundle.sh --dmg`
+- El código conserva el nombre interno Isla (objetivos `Isla` e `IslaCore`, identificador `local.isla` para no perder ajustes); el nombre visible es Dynamic Notch.
+- Ganchos de QA (variables de entorno, solo con el binario sin empaquetar): `ISLA_EXPANDED`, `ISLA_TAB=clock|music|calendar|stopwatch|timer|clipboard|shelf|battery|mirror|notes|settings`,
+  `ISLA_STOPWATCH`, `ISLA_TIMER`, `ISLA_MUSIC`, `ISLA_CLIPBOARD`, `ISLA_CALENDAR`, `ISLA_STORAGE`, `ISLA_DEMO=airpods|charging|low|battery`, `ISLA_SHELF=ruta:ruta`, `ISLA_DROP`, `ISLA_SETTINGS`, `ISLA_CYCLE`, `ISLA_THEME=blur|glass`
+- QA completo: `scripts/qa.sh` → termina en `APROBADO` o `RECHAZADO` (código de salida 0/1)
+
+## Estructura
+
+- `Sources/IslaCore`: lógica pura sin AppKit (geometría del notch). Todo lo que se pueda probar va aquí.
+- `Sources/Isla`: app (AppKit + SwiftUI): ventana flotante y vista de la isla.
+- `Tests/IslaCoreTests`: pruebas con Swift Testing.
+
+## Convenciones
+
+- Swift 6 con concurrencia estricta; código de interfaz en `@MainActor`.
+- Sin dependencias externas salvo que no haya alternativa en el sistema.
+- Nada de trabajo continuo en reposo: los temporizadores y animaciones solo corren mientras se ven.
+- Respetar "Reducir movimiento" de Accesibilidad.
+
+## Terminado =
+
+- `scripts/qa.sh` da APROBADO (compila sin advertencias, pruebas verdes, no se cierra, CPU en reposo < 1 %, memoria < 150 MB).
+- Las capturas muestran la isla alineada con el notch, contraída y expandida.
+- Ningún hallazgo grave de la revisión independiente queda abierto.

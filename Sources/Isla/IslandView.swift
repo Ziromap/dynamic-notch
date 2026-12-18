@@ -1,0 +1,432 @@
+import IslaCore
+import SwiftUI
+
+/// Motion tuning. Apple doesn't publish the Dynamic Island's values; these are tuned by eye to match it.
+/// `response` is roughly how long the move takes; lower damping = more bounce.
+enum IslandMotion {
+    /// Opening carries momentum, so it overshoots a little.
+    static let expand = Animation.spring(response: 0.32, dampingFraction: 0.7)
+    /// Closing settles with barely any bounce.
+    static let collapse = Animation.spring(response: 0.26, dampingFraction: 0.88)
+    static let peek = Animation.spring(response: 0.2, dampingFraction: 0.6)
+    /// Content: shape leads, content follows right behind.
+    static let contentIn = Animation.spring(response: 0.28, dampingFraction: 0.86).delay(0.04)
+    static let contentOut = Animation.easeIn(duration: 0.1)
+    /// Reduce Motion: a short, non-bouncy ease instead of springs.
+    static let reduced = Animation.easeInOut(duration: 0.18)
+}
+
+struct IslandView: View {
+    let model: IslandModel
+    let notch: CGSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    // Expanded height range: IslandHeights, set in Ajustes (130–300 by default; longer content scrolls).
+    /// Body insets below the tab row. 20 = outer corner radius (34) − card radius (14): concentric corners,
+    /// and the same as the side inset.
+    static let bodyTop: CGFloat = 6
+    static let bodyInset: CGFloat = 20
+
+    static func expandedSize(for notch: CGSize, content: CGFloat? = nil,
+                             heights: IslandHeights = .standard) -> CGSize {
+        let height = NotchGeometry.expandedHeight(content: content, chrome: notch.height + bodyTop + bodyInset,
+                                                  min: heights.min, max: heights.max)
+        // 570: room for 4 tabs plus the tab's tools right of the camera (see TabLayout.leftCount).
+        return CGSize(width: max(notch.width + 390, 570) + 2 * IslandShape.maxEar, height: height)
+    }
+
+    /// The window is sized for the tallest island Ajustes allows plus room for the spring's overshoot, so it
+    /// never resizes while animating or while you change the heights, and the bounce is never clipped
+    /// (clipping it made the corners look square). Its empty area lets clicks through.
+    /// Space between the island and the second activity's circle.
+    static let bubbleGap: CGFloat = 6
+
+    static func panelSize(for notch: CGSize) -> CGSize {
+        let tallest = IslandHeights(min: IslandHeights.minRange.lowerBound, max: IslandHeights.maxRange.upperBound)
+        let size = expandedSize(for: notch, content: .infinity, heights: tallest)
+        return CGSize(width: size.width + 40, height: size.height + 16)
+    }
+
+    private var expanded: CGSize {
+        return Self.expandedSize(for: notch, content: model.contentHeights[model.contentID], heights: model.heights)
+    }
+
+    private var size: CGSize {
+        if model.expanded { return expanded }
+        var size = notch
+        if model.hasActivity { size.width += CompactActivity.sideWidth(model) * 2 }
+        if model.peeking { size.width += 14; size.height += 5 }
+        size.width += 2 * IslandShape.ear(height: size.height, base: notch.height)
+        return size
+    }
+
+    /// Only around something to see: the bare notch needs no outline.
+    private var showsOutline: Bool { model.menuBar.isDark && (model.expanded || model.hasActivity || model.peeking) }
+
+    private var outline: Color {
+        // Increase Contrast: a clearly visible edge, as iOS does.
+        let contrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        guard model.media.isPlaying, model.media.artwork != nil else { return .white.opacity(contrast ? 0.4 : 0.18) }
+        return MusicWidget.glow(model.media.tint).opacity(contrast ? 0.7 : 0.4)
+    }
+
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    /// The translucent theme in use: none with Reduce Transparency, and glass needs macOS 26.
+    private var backdrop: IslandTheme? {
+        guard model.theme != .classic, !reduceTransparency else { return nil }
+        if #unavailable(macOS 26) { return nil } // both are Liquid Glass, new in macOS 26
+        return model.theme
+    }
+    private var glassTheme: Bool { backdrop != nil }
+    /// Cristal lets more through, so its gradient fades further: the lens at the edges is the point.
+    private var clearGlass: Bool { backdrop == .glass }
+
+    /// Glass only shows while open: closed, the island must stay black to blend with the notch.
+    private var glass: Bool { glassTheme && model.expanded }
+
+    private var animation: Animation {
+        if reduceMotion { return IslandMotion.reduced }
+        return model.expanded ? IslandMotion.expand : IslandMotion.collapse
+    }
+
+    var body: some View {
+        let shape = IslandShape(baseHeight: notch.height)
+        // The shape alone sets the size; content is an overlay, so its fixed expanded size can't hold
+        // the island open while it shrinks (that made closing a dissolve instead of a shrink).
+        // Glass under a black gradient, as on iOS 27: solid around the camera, clearer towards the bottom.
+        // The gradient is never fully clear: macOS sends clicks and scrolls on see-through pixels to the
+        // window behind, which let them fall through the open glass island.
+        // One fill (two would harden the closed island's edge against the notch).
+        shape.fill(LinearGradient(stops: [.init(color: .black, location: 0),
+                                          // Cristal, as on iOS: solid black over the top ~60%, glass only in the bottom ~38%.
+                                          .init(color: .black.opacity(glass && !clearGlass ? 0.85 : 1), location: clearGlass ? 0.62 : 0.3),
+                                          .init(color: .black.opacity(glass ? (clearGlass ? 0.55 : 0.54) : 1), location: clearGlass ? 0.82 : 0.7),
+                                          .init(color: .black.opacity(glass ? (clearGlass ? 0.15 : 0.3) : 1), location: 1)],
+                                  startPoint: .top, endPoint: .bottom))
+            // Only while open (kept mounted when closed, it cost ~3% CPU recomposing behind the notch).
+            // It arrives under still-opaque black that eases off, so its colour never pops in mid-opening.
+            .background {
+                if #available(macOS 26, *), let backdrop, model.expanded {
+                    Backdrop(theme: backdrop, shape: shape)
+                        .transition(.opacity.animation(.easeOut(duration: 0.25)))
+                }
+            }
+            .frame(width: size.width, height: size.height)
+            .overlay(alignment: .top) {
+            if model.expanded {
+                ExpandedContent(model: model, notch: notch,
+                                viewport: expanded.height - notch.height - Self.bodyTop - Self.bodyInset)
+                    .padding(.horizontal, IslandShape.maxEar)
+                    // Fixed size: while the island shrinks the content is clipped, not re-laid out
+                    // (re-layout changed its height mid-animation and cut the close short).
+                    .frame(width: expanded.width, height: expanded.height, alignment: .top)
+                    .transition(.island(reduceMotion: reduceMotion))
+            } else if model.hasActivity {
+                CompactActivity(model: model, notchWidth: notch.width, side: CompactActivity.sideWidth(model))
+                    .frame(height: notch.height)
+                    .transition(.island(reduceMotion: reduceMotion))
+            }
+            }
+        .clipShape(shape)
+        // On a dark menu bar a black island disappears: a faint edge shows where it is, like iOS in dark
+        // mode, tinted with the cover while music plays. Drawn on the inner side, so it never spills out.
+        .overlay {
+            IslandShape(baseHeight: notch.height, open: true)
+                .stroke(outline, lineWidth: 2)
+                .clipShape(shape)
+                // Open glass always gets the edge, like iOS, whatever the menu bar behind it.
+                .opacity(showsOutline || glass ? 1 : 0)
+                .animation(.easeInOut(duration: 0.35), value: showsOutline || glass)
+                .animation(.easeInOut(duration: 0.35), value: outline)
+                .allowsHitTesting(false)
+        }
+        .contentShape(shape)
+        .onHover { model.hover($0) }
+        // A second activity: its own small circle to the right, like the iPhone's split island.
+        .overlay(alignment: .topTrailing) {
+            let extras = CompactActivity.extras(model)
+            HStack(spacing: Self.bubbleGap) {
+                ForEach(extras, id: \.self) { extra in
+                    // Its own edge colour: the cover's only when it is the music.
+                    ActivityBubble(model: model, activity: extra, size: notch.height,
+                                   outline: showsOutline ? (extra == "music" ? outline : .white.opacity(0.18)) : nil)
+                        // Fades in once the island has settled, out at once when it opens: never rides its spring.
+                        .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.25).delay(reduceMotion ? 0 : 0.3)),
+                                                removal: .opacity.animation(.easeOut(duration: 0.1))))
+                }
+            }
+            .fixedSize()
+            .offset(x: CGFloat(extras.count) * (notch.height + Self.bubbleGap))
+            .animation(animation, value: extras)
+        }
+        // The way in when macOS hides Isla's menu bar icon behind the notch (it does when the bar is full).
+        .contextMenu {
+            Button(tr("Ajustes…", "Settings…")) { model.showSettings() }
+            Divider()
+            Button(tr("Salir de Dynamic Notch", "Quit Dynamic Notch")) { NSApp.terminate(nil) }
+        }
+        .onDrop(of: [.fileURL], delegate: IslandDrop(model: model, width: Self.expandedSize(for: notch).width))
+        .animation(animation, value: model.expanded)
+        .animation(animation, value: model.hasActivity)
+        .animation(animation, value: model.expanded ? 0 : CompactActivity.sideWidth(model)) // music → AirPods notice…
+        .animation(reduceMotion ? IslandMotion.reduced : .spring(response: 0.34, dampingFraction: 0.82),
+                   value: expanded.height)
+        .animation(reduceMotion ? IslandMotion.reduced : IslandMotion.peek, value: model.peeking)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+}
+
+// MARK: - Content materializing from blur, like the Dynamic Island
+
+private struct Materialize: ViewModifier {
+    let hidden: Bool
+    let blur: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .blur(radius: hidden && blur ? 10 : 0)
+            .scaleEffect(hidden && blur ? 0.85 : 1, anchor: .top)
+            .opacity(hidden ? 0 : 1)
+    }
+}
+
+extension AnyTransition {
+    /// Enters right after the shape starts growing (so the shape leads) and leaves quickly ahead of it.
+    static func island(reduceMotion: Bool) -> AnyTransition {
+        let modifier = AnyTransition.modifier(active: Materialize(hidden: true, blur: !reduceMotion),
+                                              identity: Materialize(hidden: false, blur: !reduceMotion))
+        return .asymmetric(insertion: modifier.animation(reduceMotion ? IslandMotion.reduced : IslandMotion.contentIn),
+                           removal: modifier.animation(IslandMotion.contentOut))
+    }
+
+    @MainActor static func blurSwap(reduceMotion: Bool) -> AnyTransition {
+        reduceMotion ? .opacity : AnyTransition(.blurReplace)
+    }
+}
+
+// MARK: - Expanded
+
+private struct ExpandedContent: View {
+    let model: IslandModel
+    let notch: CGSize
+    /// Height available to the tab's content.
+    let viewport: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The colour of what's running in `tab`, as the closed island shows it; nil when nothing runs there.
+    private func liveColor(_ tab: IslandTab) -> Color? {
+        switch tab {
+        case .timer: model.countdown != nil ? .orange : nil
+        case .stopwatch: model.stopwatch.isRunning ? .orange : nil
+        case .music: model.media.isPlaying ? MusicWidget.glow(model.media.tint) : nil
+        case .calendar: model.calendar.soon?.tint
+        default: nil
+        }
+    }
+
+    private func tabs(_ group: [IslandTab]) -> some View {
+        HStack(spacing: 3) {
+            ForEach(group, id: \.self) { tab in
+                Button { model.select(tab) } label: {
+                    Image(systemName: tab.icon)
+                        .font(.system(size: 12, weight: .semibold))
+                        .frame(width: 27, height: 24)
+                        // Something running there (stopwatch going, music playing…) tints its icon.
+                        .foregroundStyle(liveColor(tab) ?? (model.tab == tab ? .white : .white.opacity(0.38)))
+                        .background(model.tab == tab ? .white.opacity(0.14) : .clear, in: Capsule())
+                }
+                .buttonStyle(PressScale())
+                .onHover { model.hoverTab(tab, $0) }
+                .help(tab.title)
+                .accessibilityLabel(tab.title)
+                .accessibilityValue(liveColor(tab) != nil ? tr("En curso", "Running") : "")
+                .accessibilityAddTraits(model.tab == tab ? .isSelected : [])
+            }
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // Top row shares the notch's height; tabs on the left, title/tools on the right, nothing under the camera.
+            // The side columns are sized from the notch, so nothing can slide under the camera.
+            let side = (IslandView.expandedSize(for: notch).width - 2 * IslandShape.maxEar - notch.width) / 2 - 8
+            HStack(spacing: 0) {
+                // The tabs you chose, on the side you chose (TabLayout.sides), then Ajustes last: at
+                // most 6 × 27 + gaps = 177 pt left, (3 + Ajustes) × 27 + gaps + 6 + tools (50) + 10 = 183 pt
+                // right; both fit in `side` (187.5).
+                // Both groups sit the same distance from the camera, so the row reads as one set around it.
+                let sides = model.rowSides
+                tabs(sides.left)
+                    .frame(width: side, alignment: .trailing)
+                Spacer(minLength: notch.width + 16)
+                HStack(spacing: 0) {
+                    tabs(sides.right + [.settings])
+                    Spacer(minLength: 6)
+                    if model.alert == nil, model.drop == nil {
+                        switch model.tab {
+                        case .clipboard: ClipboardTools(model: model)
+                        case .shelf: ShelfTools(shelf: model.shelf)
+                        default: EmptyView()
+                        }
+                    }
+                }
+                .padding(.trailing, 10)
+                .frame(width: side)
+            }
+            .frame(height: notch.height)
+            .zIndex(1) // above the content, so a glow reaching up passes behind the tab icons
+
+            let id = model.contentID
+            let overflows = (model.contentHeights[id] ?? 0) > viewport + 0.5
+            ScrollView(.vertical, showsIndicators: false) {
+                Group {
+                    if let zone = model.drop {
+                        DropZones(target: zone)
+                    } else if let alert = model.alert {
+                    AlertView(alert: alert)
+                } else {
+                    switch model.tab {
+                    case .clock: ClockWidget(seconds: model.clockSeconds)
+                    case .settings: SettingsWidget(model: model)
+                    case .mirror: MirrorWidget(model: model)
+                    case .calendar: CalendarWidget(calendar: model.calendar)
+                    case .music: MusicWidget(media: model.media, volume: model.volume)
+                    case .stopwatch: StopwatchWidget(model: model)
+                    case .timer: TimerWidget(model: model)
+                    case .clipboard: ClipboardWidget(model: model)
+                    case .shelf: ShelfWidget(model: model)
+                    case .notes: QuickNotesWidget(model: model)
+                    case .battery:
+                        VStack(spacing: 6) {
+                            BatteryWidget(power: model.power)
+                            SectionDivider()
+                            StorageSection(storage: model.storage)
+                        }
+                    }
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                // Natural height, measured before the min-height frame below.
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if model.expanded { model.contentHeights[id] = $0 } }
+                // Short content sits centered in the minimum height.
+                .frame(minHeight: viewport)
+                // Room for the bottom fade: scrolled to the end, the last row sits fully above it.
+                .padding(.bottom, overflows ? 18 : 0)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDisabled(!overflows)
+            // Content that doesn't scroll may spill past its box (the cover's glow): the island's own shape
+            // still clips at its edge.
+            .scrollClipDisabled(!overflows)
+            // Past the maximum, the last row fades out instead of being cut (a scroll edge, not a wall).
+            .mask {
+                VStack(spacing: 0) {
+                    Color.black
+                    LinearGradient(colors: [.black, .black.opacity(overflows ? 0 : 1)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 18)
+                }
+                // Same reason: the mask reaches past the sides and top unless the content scrolls under the tabs.
+                .padding(.horizontal, -IslandView.bodyInset)
+                // Up to the island's top, so only the island's own edge cuts a glow.
+                .padding(.top, overflows ? 0 : -IslandView.bodyTop - notch.height)
+                .padding(.bottom, overflows ? 0 : -IslandView.bodyInset) // and down to the island's bottom edge
+            }
+            .id(id)
+            .transition(.blurSwap(reduceMotion: reduceMotion))
+            .frame(height: viewport)
+            .padding(.horizontal, IslandView.bodyInset)
+            .padding(.top, IslandView.bodyTop)
+            .padding(.bottom, IslandView.bodyInset)
+        }
+        .animation(reduceMotion ? IslandMotion.reduced : .spring(response: 0.3, dampingFraction: 0.86), value: model.tab)
+        .animation(reduceMotion ? IslandMotion.reduced : .spring(response: 0.3, dampingFraction: 0.86), value: model.alert)
+    }
+}
+
+/// Apple-style press feedback: shrinks the instant it's pressed, springs back on release.
+struct PressScale: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.9 : 1)
+            .animation(.spring(response: 0.2, dampingFraction: 0.6), value: configuration.isPressed)
+    }
+}
+
+/// Files dragged onto the island: the left half shelves them, the right half sends them by AirDrop.
+private struct IslandDrop: DropDelegate {
+    let model: IslandModel
+    let width: CGFloat
+
+    private func zone(_ info: DropInfo) -> DropZone { info.location.x < width / 2 ? .shelf : .airdrop }
+
+    // Only files: a tab dragged around in Ajustes must not open the drop zones.
+    func validateDrop(info: DropInfo) -> Bool { !model.draggingOut && info.hasItemsConforming(to: [.fileURL]) }
+    func dropEntered(info: DropInfo) { model.dragEntered() }
+    func dropExited(info: DropInfo) { model.dragExited() }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        if model.drop != nil { model.drop = zone(info) }
+        return DropProposal(operation: .copy)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        let zone = zone(info)
+        model.dropAccepted()
+        let providers = info.itemProviders(for: [.fileURL])
+        let found = DroppedURLs(count: providers.count)
+        let group = DispatchGroup()
+        for (i, provider) in providers.enumerated() {
+            group.enter()
+            _ = provider.loadObject(ofClass: URL.self) { @Sendable url, _ in // called on a background queue
+                found.set(i, url)
+                group.leave()
+            }
+        }
+        group.notify(queue: .main) { [model] in
+            MainActor.assumeIsolated { model.dropFiles(found.urls, on: zone) }
+        }
+        return true
+    }
+}
+
+/// URLs arriving from item providers on background threads, kept in drop order.
+private final class DroppedURLs: @unchecked Sendable {
+    private let lock = NSLock()
+    private var slots: [URL?]
+    init(count: Int) { slots = Array(repeating: nil, count: count) }
+    func set(_ index: Int, _ url: URL?) { lock.withLock { slots[index] = url } }
+    var urls: [URL] { lock.withLock { slots.compactMap { $0 } } }
+}
+
+/// What shows through the open island, under the black gradient: macOS 26's own glass (AppKit's view,
+/// which unlike SwiftUI's doesn't change look with the keyboard).
+/// Desenfoque: the regular, frosted glass, which follows System Settings › Appearance (clear ↔ tinted).
+/// Cristal: the clear glass of the iPhone's island, which bends what's behind it at the edges like a lens.
+@available(macOS 26, *)
+private struct Backdrop: View {
+    let theme: IslandTheme
+    let shape: IslandShape
+
+    var body: some View {
+        SystemGlass(clear: theme == .glass)
+            .clipShape(shape)
+            .allowsHitTesting(false)
+    }
+}
+
+@available(macOS 26, *)
+private struct SystemGlass: NSViewRepresentable {
+    let clear: Bool
+
+    func makeNSView(context: Context) -> NSGlassEffectView {
+        let view = NSGlassEffectView()
+        view.appearance = NSAppearance(named: .darkAqua)
+        updateNSView(view, context: context)
+        return view
+    }
+
+    func updateNSView(_ view: NSGlassEffectView, context: Context) {
+        view.style = clear ? .clear : .regular
+    }
+}

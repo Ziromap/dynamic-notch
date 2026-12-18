@@ -1,0 +1,6 @@
+.build/
+.swiftpm/
+qa-out/
+build/
+.DS_Store
+*.dmg

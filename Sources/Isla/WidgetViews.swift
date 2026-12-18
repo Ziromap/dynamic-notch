@@ -1,0 +1,1793 @@
+import IslaCore
+import SwiftUI
+
+// MARK: - Compact live activity (beside the notch)
+
+struct CompactActivity: View {
+    let model: IslandModel
+    let notchWidth: CGFloat
+    /// Width of each side, from `sideWidth`: worked out once by the island, so shape and content agree.
+    let side: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Gap from the island's outer edge: about what's left above and below the 22 pt artwork in the 32 pt
+    /// island, so its rounded corners sit concentric with the island's.
+    static let inset: CGFloat = 6
+
+    var body: some View {
+        HStack(spacing: 0) {
+            leading.frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, Self.inset).frame(width: side)
+            Spacer(minLength: notchWidth)
+            trailing.lineLimit(1).minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.trailing, Self.inset).frame(width: side)
+        }
+        .frame(width: notchWidth + 2 * side)
+        .id(activityID)
+        .transition(.blurSwap(reduceMotion: reduceMotion))
+        .animation(reduceMotion ? IslandMotion.reduced : .spring(response: 0.3, dampingFraction: 0.8), value: activityID)
+    }
+
+    /// Width of each side, like iPhone: it hugs what it shows, and both sides take the wider one so the
+    /// island stays centred on the notch.
+    static func sideWidth(_ model: IslandModel) -> CGFloat {
+        let trailing: CGFloat
+        switch activity(model) {
+        case "timer", "stopwatch":
+            // Room for the digits shown now ("00:10"), or for hours once past one.
+            // shortcut: the width is read when the island redraws, not as the time ticks; the minute the
+            // clock crosses an hour the digits shrink a little (minimumScaleFactor) until the next redraw.
+            let now = Date()
+            let seconds = model.countdown.map { $0.remaining(at: now).rounded(.up) } ?? model.stopwatch.elapsed(at: now)
+            trailing = textWidth(seconds >= 3600 ? "0:00:00" : "00:00")
+        case let id where id.hasPrefix("event-"):
+            trailing = model.calendar.soon.map { textWidth(CalendarWidget.until($0.start, now: Date())) } ?? 22
+        case "shelf": trailing = textWidth("\(model.shelf.shelf.items.count)")
+        case "music": trailing = 21
+        default: trailing = 18 + textWidth("100%") // ring and level of a device notice
+        }
+        return max(22, trailing) + inset + 6 // content, outer inset, gap to the notch
+    }
+
+    private static func textWidth(_ text: String) -> CGFloat {
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
+        return ceil((text as NSString).size(withAttributes: [.font: font]).width) + 2
+    }
+
+    private var activityID: String { Self.activity(model) }
+
+    /// Priority: a notice (connect/charge) briefly wins, then the timer (it will interrupt you),
+    /// then the stopwatch, an event about to start, then music.
+    static func activity(_ model: IslandModel) -> String {
+        if let notice = model.notice { return "\(notice)" }
+        return running(model).first ?? "music"
+    }
+
+    /// Everything going on, most important first (no notices: they only flash by).
+    static func running(_ model: IslandModel) -> [String] {
+        var all: [String] = []
+        if model.countdown != nil { all.append("timer") }
+        if model.stopwatch.isRunning { all.append("stopwatch") }
+        if let event = model.calendar.soon { all.append("event-\(event.id)") }
+        if model.media.isPlaying { all.append("music") }
+        if model.showsShelfCount { all.append("shelf") }
+        return all
+    }
+
+    /// Like iPhone with more than one thing going on: the next ones wait in small circles beside the island,
+    /// three live activities at most (the island and two circles).
+    static func extras(_ model: IslandModel) -> [String] {
+        guard model.notice == nil, !model.expanded else { return [] }
+        // A circle's click opens a tab: not one hidden in Ajustes.
+        let shown = running(model).dropFirst().filter { model.visibleTabs.contains(tab(for: $0)) }
+        return Array(shown.prefix(2))
+    }
+
+    static func tab(for activity: String) -> IslandTab {
+        switch activity {
+        case "timer": .timer
+        case "stopwatch": .stopwatch
+        case "music": .music
+        case "shelf": .shelf
+        default: .calendar
+        }
+    }
+
+    @ViewBuilder private var leading: some View {
+        switch model.notice {
+        case .connected(let device): DeviceConnectedIcon(symbol: device.symbol)
+        case .charging: Image(systemName: "bolt.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(.green)
+                .symbolEffect(.bounce, options: .nonRepeating, value: model.notice)
+        case nil:
+            if let countdown = model.countdown {
+                // Like iOS: a small ring that empties as time runs out.
+                TimelineView(.periodic(from: .secondBoundary, by: 1)) { context in
+                    // Steps once a second without animating, for the same CPU reason as the digits.
+                    ProgressRing(value: 1 - countdown.progress(at: context.date), color: .orange, lineWidth: 2.6)
+                        .frame(width: 15, height: 15)
+                }
+            } else if model.stopwatch.isRunning {
+                Image(systemName: "stopwatch.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(.orange)
+            } else if let event = model.calendar.soon {
+                Image(systemName: "calendar").font(.system(size: 13, weight: .semibold)).foregroundStyle(event.tint)
+                    .symbolEffect(.bounce, options: .nonRepeating, value: event.id)
+            } else if activityID == "shelf" {
+                Image(systemName: "doc.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
+                    .accessibilityLabel(tr("Archivos en el Estante", "Files on the Shelf"))
+            } else {
+                Artwork(image: model.media.artwork, size: 22, radius: 6)
+            }
+        }
+    }
+
+    @ViewBuilder private var trailing: some View {
+        switch model.notice {
+        case .connected(let device):
+            // AirPods report levels a few seconds after connecting: read the latest reading, not the first.
+            if let level = (model.power.devices.first { $0.id == device.id } ?? device).lowest {
+                LevelBadge(level: level)
+            }
+        case .charging(let percent): LevelBadge(level: percent, charging: true)
+        case nil where activityID.hasPrefix("event-"):
+            if let event = model.calendar.soon {
+                // Steps on the event's own minute marks, without animating (same CPU reason as the digits).
+                TimelineView(.periodic(from: event.start, by: 60)) { context in
+                    // The tick only says when to redraw; the time left comes from the clock.
+                    let _ = context.date
+                    Text(CalendarWidget.until(event.start, now: Date()))
+                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(event.tint)
+                }
+            }
+        case nil where activityID == "shelf":
+            Text("\(model.shelf.shelf.items.count)")
+                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(.white.opacity(0.85))
+                .contentTransition(.numericText())
+                .accessibilityLabel(tr("\(model.shelf.shelf.items.count) \(model.shelf.shelf.items.count == 1 ? "archivo" : "archivos") en el Estante",
+                                        "\(model.shelf.shelf.items.count) \(model.shelf.shelf.items.count == 1 ? "file" : "files") on the Shelf"))
+        case nil where activityID == "music":
+            Waveform(colors: model.media.palette.isEmpty ? [model.media.tint] : model.media.palette, playing: model.media.isPlaying).frame(width: 21)
+        case nil:
+            TimelineView(.periodic(from: .secondBoundary, by: 1)) { context in
+                Text(compactTime(at: context.date))
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(.orange)
+                    // No digit-roll here: this view can stay up for minutes, and any per-second animation
+                    // keeps SwiftUI redrawing (~10% CPU measured). The expanded views animate instead.
+            }
+        }
+    }
+
+    private func compactTime(at now: Date) -> String {
+        if let countdown = model.countdown { return TimeFormat.duration(countdown.remaining(at: now).rounded(.up)) }
+        return TimeFormat.duration(model.stopwatch.elapsed(at: now))
+    }
+}
+
+/// The second activity's circle, beside the island. A click opens the island on its tab.
+struct ActivityBubble: View {
+    let model: IslandModel
+    let activity: String
+    let size: CGFloat
+    let outline: Color?
+
+    var body: some View {
+        Button { model.peek(CompactActivity.tab(for: activity), for: 6) } label: {
+            icon
+                .frame(width: size, height: size)
+                .background(.black, in: Circle())
+                .overlay { if let outline { Circle().strokeBorder(outline, lineWidth: 1) } }
+                .contentShape(Circle())
+        }
+        .buttonStyle(PressScale())
+        .help(label)
+        .accessibilityLabel(label)
+        .accessibilityHint(tr("Abre la isla en esta actividad", "Opens the island on this activity"))
+    }
+
+    private var label: String {
+        switch activity {
+        case "stopwatch": tr("Cronómetro en marcha", "Stopwatch running")
+        case "music": tr("Reproduciendo: \(model.media.nowPlaying?.title ?? "")", "Now playing: \(model.media.nowPlaying?.title ?? "")")
+        case "shelf": tr("\(model.shelf.shelf.items.count) en el Estante", "\(model.shelf.shelf.items.count) on the Shelf")
+        default: tr("Próximo evento: \(model.calendar.soon?.title ?? "")", "Next event: \(model.calendar.soon?.title ?? "")")
+        }
+    }
+
+    @ViewBuilder private var icon: some View {
+        switch activity {
+        // No timer case: the timer always comes first, so it's never the second activity.
+        case "stopwatch":
+            Image(systemName: "stopwatch.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(.orange)
+        case "music":
+            Artwork(image: model.media.artwork, size: size - 10, radius: (size - 10) / 2)
+        case "shelf":
+            Text("\(model.shelf.shelf.items.count)")
+                .font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit()
+                .foregroundStyle(.white.opacity(0.85))
+        default:
+            Image(systemName: "calendar").font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(model.calendar.soon?.tint ?? .white)
+        }
+    }
+}
+
+/// The AirPods pop in like on iPhone: blurred and small, then a springy bounce into place.
+private struct DeviceConnectedIcon: View {
+    let symbol: String
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(.white)
+            .scaleEffect(shown ? 1 : 0.3)
+            .blur(radius: shown ? 0 : 6)
+            .rotationEffect(.degrees(shown ? 0 : -25))
+            .symbolEffect(.bounce, options: .nonRepeating, value: shown)
+            .onAppear {
+                if reduceMotion { shown = true; return }
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.55).delay(0.1)) { shown = true }
+            }
+    }
+}
+
+/// Ring + percentage; the ring fills up from empty when it appears.
+private struct LevelBadge: View {
+    let level: Int
+    var charging = false
+    var lowPower = false
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var color: Color { lowPower ? .yellow : levelColor(level, charging: charging) }
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ProgressRing(value: shown ? Double(level) / 100 : 0, color: color, lineWidth: 2.4)
+                .frame(width: 14, height: 14)
+            Text("\(level)%")
+                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(color)
+        }
+        .onAppear {
+            if reduceMotion { shown = true; return }
+            withAnimation(.spring(response: 0.8, dampingFraction: 0.9).delay(0.15)) { shown = true }
+        }
+    }
+}
+
+func levelColor(_ level: Int, charging: Bool = false) -> Color {
+    if charging { return .green }
+    return level <= 20 ? .red : .green
+}
+
+struct ProgressRing: View {
+    let value: Double
+    let color: Color
+    var lineWidth: CGFloat = 3
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(color.opacity(0.25), lineWidth: lineWidth)
+            Circle().trim(from: 0, to: max(0, min(1, value)))
+                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+    }
+}
+
+// MARK: - Alerts
+
+struct AlertView: View {
+    let alert: IslandAlert
+
+    var body: some View {
+        switch alert {
+        case .timerDone:
+            Label(tr("¡Tiempo!", "Time’s Up!"), systemImage: "bell.fill")
+                .font(.system(size: 30, weight: .semibold, design: .rounded))
+                .foregroundStyle(.orange)
+                .symbolEffect(.bounce, options: .repeat(3))
+        case .cleanable(let bytes):
+            HStack(spacing: 16) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 32, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .symbolEffect(.bounce, options: .nonRepeating)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tr("Puedes liberar \(Storage.format(bytes))", "You can free up \(Storage.format(bytes))")).font(.system(size: 20, weight: .semibold, design: .rounded))
+                    Text(tr("Abre Sistema para limpiar cachés", "Open System to clear caches")).font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.6))
+                }
+                .foregroundStyle(.white)
+                Spacer()
+            }
+        case .meeting(let event):
+            MeetingAlert(event: event)
+        case .lowBattery(let name, let symbol, let percent):
+            HStack(spacing: 16) {
+                Image(systemName: symbol)
+                    .font(.system(size: 34, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .symbolEffect(.pulse)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tr("Batería baja", "Low Battery")).font(.system(size: 20, weight: .semibold, design: .rounded))
+                    Text(tr("Carga \(name)", "Charge \(name)")).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.6))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(.white)
+                Spacer()
+                LevelBadge(level: percent).scaleEffect(1.6)
+                    .padding(.trailing, 12)
+            }
+        }
+    }
+}
+
+// MARK: - Clock
+
+struct ClockWidget: View {
+    var seconds = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        // Without seconds it only needs to wake on each new minute.
+        // Started on a whole minute, so both rates land exactly on the turn of the minute.
+        let start = Calendar.current.dateInterval(of: .minute, for: .now)?.start ?? .now
+        TimelineView(.periodic(from: start, by: seconds ? 1 : 60)) { context in
+            VStack(spacing: 2) {
+                Text(context.date, format: seconds ? .dateTime.hour().minute().second() : .dateTime.hour().minute())
+                    .font(.system(size: 44, weight: .semibold, design: .rounded))
+                    .tracking(-1)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                Text(context.date, format: .dateTime.weekday(.wide).day().month(.wide))
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.55))
+            }
+            .foregroundStyle(.white)
+            .animation(reduceMotion ? nil : .default, value: context.date)
+        }
+    }
+}
+
+// MARK: - Stopwatch
+
+struct StopwatchWidget: View {
+    let model: IslandModel
+
+    var body: some View {
+        HStack {
+            RoundButton(title: tr("Reiniciar", "Reset"), tint: .gray) { model.resetStopwatch() }
+                .disabled(model.stopwatch == Stopwatch())
+            Spacer()
+            // Redraws at display rate only while running.
+            TimelineView(.animation(minimumInterval: 1 / 30, paused: !model.stopwatch.isRunning)) { context in
+                Text(TimeFormat.duration(model.stopwatch.elapsed(at: context.date), hundredths: true))
+                    .font(.system(size: 40, weight: .light, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+            }
+            Spacer()
+            RoundButton(title: model.stopwatch.isRunning ? tr("Detener", "Stop") : tr("Iniciar", "Start"),
+                        tint: model.stopwatch.isRunning ? .red : .green) { model.toggleStopwatch() }
+        }
+    }
+}
+
+// MARK: - Music
+
+struct MusicWidget: View {
+    let media: MediaMonitor
+    let volume: SystemVolume
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        if let now = media.nowPlaying {
+            // Two rows, like the iOS expanded player: track and controls, then progress.
+            VStack(spacing: 10) {
+                HStack(spacing: 12) {
+                    // The track opens its player, like tapping it on iPhone.
+                    Button { media.openPlayer() } label: {
+                        HStack(spacing: 12) {
+                            // A new song turns the cover over, like iOS's player in landscape.
+                            ZStack {
+                                Artwork(image: media.artwork, size: 46, radius: 11)
+                                    .id(now.trackKey)
+                                    .transition(.coverFlip(reduceMotion: reduceMotion))
+                            }
+                                // The cover's own colours glowing behind it, like Música on iPhone.
+                                .background {
+                                    if let art = media.artwork {
+                                        // Soft and wide: the cover's colours washing into the island, not a halo.
+                                        ZStack {
+                                            // The cover's average colour, lifted so even a dark cover glows.
+                                            Circle().fill(Self.glow(media.tint)).frame(width: 90, height: 90)
+                                                .blur(radius: 34).opacity(0.18)
+                                            Image(nsImage: art).resizable().scaledToFill()
+                                                .frame(width: 46, height: 46)
+                                                .clipped()
+                                                .saturation(1.3)
+                                                .scaleEffect(1.9)
+                                                .blur(radius: 30)
+                                                .opacity(0.22) // a light cover (white) still only tints the black
+                                        }
+                                        .allowsHitTesting(false)
+                                        .accessibilityHidden(true)
+                                    }
+                                }
+                            // The old title blurs out to the left as the next one slides in from the right.
+                            // A ZStack, so both overlap during the swap instead of sitting side by side.
+                            ZStack(alignment: .leading) {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(now.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                                    Text(now.artist.isEmpty ? now.player.displayName : now.artist)
+                                        .font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.55))
+                                }
+                                .lineLimit(1)
+                                .id(now.trackKey)
+                                .transition(.trackSlide(reduceMotion: reduceMotion))
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressScale())
+                    .help(tr("Abrir \(now.player.displayName)", "Open \(now.player.displayName)"))
+                    .accessibilityLabel(now.artist.isEmpty ? now.title : "\(now.title), \(now.artist)")
+                    .accessibilityHint(tr("Abre \(now.player.displayName)", "Opens \(now.player.displayName)"))
+                    Spacer(minLength: 8)
+                    Waveform(colors: media.palette.isEmpty ? [media.tint] : media.palette, playing: now.isPlaying).frame(width: 22)
+                    HStack(spacing: 2) {
+                        MediaButton(symbol: "backward.fill", label: tr("Anterior", "Previous")) { media.send(.previous) }
+                        MediaButton(symbol: now.isPlaying ? "pause.fill" : "play.fill",
+                                    label: now.isPlaying ? tr("Pausar", "Pause") : tr("Reproducir", "Play"), size: 20) { media.send(.playpause) }
+                        MediaButton(symbol: "forward.fill", label: tr("Siguiente", "Next")) { media.send(.next) }
+                    }
+                }
+                .animation(reduceMotion ? IslandMotion.reduced : .spring(response: 0.35, dampingFraction: 0.85),
+                           value: now.trackKey)
+                HStack(spacing: 14) {
+                    if let shuffle = media.shuffle {
+                        ModeButton(symbol: "shuffle", label: tr("Aleatorio", "Shuffle"), on: shuffle) { media.toggleShuffle() }
+                    }
+                    if now.elapsed != nil {
+                        // Ticks once a second, and only while it plays.
+                        TimelineView(.periodic(from: .secondBoundary, by: 1)) { context in
+                            TrackProgress(now: now, date: context.date) { media.seek(to: $0) }
+                                // Keeps asking (at most every 3 s) while it stays stuck, not only once.
+                                .onChange(of: context.date) { if stuckAtEnd(now, at: context.date) { media.resync() } }
+                        }
+                    } else {
+                        Spacer()
+                    }
+                    if let mode = media.repeatMode {
+                        ModeButton(symbol: mode == .one ? "repeat.1" : "repeat",
+                                   label: mode == .one ? tr("Repetir esta canción", "Repeat One") : tr("Repetir", "Repeat"), on: mode != .off) { media.cycleRepeat() }
+                    }
+                    if let level = volume.level {
+                        VolumeControl(level: level) { volume.set($0) }
+                    }
+                }
+                if media.needsPermission {
+                    Text(tr("Permite a Dynamic Notch controlar \(now.player.displayName) en Ajustes › Privacidad y seguridad › Automatización",
+                             "Allow Dynamic Notch to control \(now.player.displayName) in System Settings › Privacy & Security › Automation"))
+                        .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.5))
+                }
+            }
+            .onAppear { media.resync(); media.readModes() } // the truth, not the estimate, whenever you look
+        } else {
+            VStack(spacing: 6) {
+                Image(systemName: "music.note").font(.system(size: 26, weight: .medium)).foregroundStyle(.white.opacity(0.35))
+                Text(tr("Nada sonando · reproduce algo en Música o Spotify", "Nothing playing · play something in Music or Spotify"))
+                    .font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.4))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+extension MusicWidget {
+    /// The cover's colour at glow strength: same hue, more saturated and bright.
+    static func glow(_ tint: Color) -> Color {
+        guard let rgb = NSColor(tint).usingColorSpace(.deviceRGB) else { return tint }
+        // Grey, white or no cover yet: a neutral glow, not the pink that hue 0 would give.
+        if rgb.saturationComponent < 0.12 { return Color(white: max(0.75, rgb.brightnessComponent)) }
+        return Color(hue: rgb.hueComponent, saturation: min(1, rgb.saturationComponent * 1.3 + 0.15),
+                     brightness: max(0.75, rgb.brightnessComponent))
+    }
+
+    /// Playing but the estimate already reached the end: the next broadcast was missed.
+    fileprivate func stuckAtEnd(_ now: NowPlaying, at date: Date) -> Bool {
+        guard now.isPlaying, let duration = now.duration, let position = now.position(at: date) else { return false }
+        return position >= duration - 0.5
+    }
+}
+
+struct TrackProgress: View {
+    let now: NowPlaying
+    let date: Date
+    let onSeek: (TimeInterval) -> Void
+    /// While dragging, the times follow your finger, not the song. Tied to the track it started on.
+    @State private var scrub: (track: String, value: Double)?
+
+    var body: some View {
+        let duration = now.duration ?? 0
+        let dragged = scrub.flatMap { $0.track == now.trackKey ? $0.value : nil }
+        let position = dragged.map { $0 * duration } ?? now.position(at: date) ?? 0
+        HStack(spacing: 10) {
+            Text(Self.short(position)).frame(width: 34, alignment: .trailing)
+            PillSlider(value: duration > 0 ? min(1, position / duration) : 0, label: tr("Posición", "Position")) { value, done in
+                let sameTrack = scrub.map { $0.track == now.trackKey } ?? true
+                scrub = done ? nil : (now.trackKey, value)
+                if done, sameTrack { onSeek(value * duration) } // the song changed under your finger: drop it
+            }
+            .disabled(duration <= 0)
+            Text(now.duration.map { "-" + Self.short(max(0, $0 - position)) } ?? "")
+                .frame(width: 40, alignment: .leading)
+        }
+        .font(.system(size: 11, weight: .semibold, design: .rounded))
+        .monospacedDigit()
+        .foregroundStyle(.white.opacity(0.5))
+    }
+
+    /// "1:03" like Apple's players, not "01:03".
+    static func short(_ seconds: TimeInterval) -> String {
+        let text = TimeFormat.duration(seconds)
+        return text.hasPrefix("0") && text.count == 5 ? String(text.dropFirst()) : text
+    }
+}
+
+struct VolumeControl: View {
+    let level: Float
+    let onChange: (Float) -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: level == 0 ? "speaker.slash.fill" : "speaker.wave.\(level < 0.34 ? 1 : level < 0.67 ? 2 : 3).fill",
+                  variableValue: Double(level))
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.6))
+                .frame(width: 18)
+            // Live while dragging: you hear the change as you move it.
+            PillSlider(value: Double(level), label: tr("Volumen", "Volume")) { value, _ in onChange(Float(value)) }
+                .frame(width: 84)
+        }
+    }
+}
+
+/// Apple-style slider: a thin capsule that thickens while you hold it. Tap or drag anywhere on it.
+/// `onChange(value, done)` fires while dragging and once more with `done` when you let go.
+struct PillSlider: View {
+    let value: Double
+    let label: String
+    let onChange: (Double, Bool) -> Void
+    @State private var dragging = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        GeometryReader { proxy in
+            let fraction = max(0, min(1, value))
+            Capsule().fill(.white.opacity(0.18))
+                .overlay(alignment: .leading) {
+                    Capsule().fill(.white.opacity(dragging ? 1 : 0.85)).frame(width: proxy.size.width * fraction)
+                }
+                .frame(height: dragging ? 9 : 5)
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
+                    dragging = true
+                    onChange(max(0, min(1, drag.location.x / proxy.size.width)), false)
+                }.onEnded { drag in
+                    dragging = false
+                    onChange(max(0, min(1, drag.location.x / proxy.size.width)), true)
+                })
+                .animation(.spring(response: 0.25, dampingFraction: 0.8), value: dragging)
+        }
+        .frame(height: 16)
+        .opacity(isEnabled ? 1 : 0.4)
+        .accessibilityElement()
+        .accessibilityLabel(label)
+        .accessibilityValue("\(Int(value * 100)) %")
+        .accessibilityAdjustableAction { direction in
+            onChange(max(0, min(1, value + (direction == .increment ? 0.05 : -0.05))), true)
+        }
+    }
+}
+
+/// Shuffle / repeat: lit when on, like Música's own buttons.
+struct ModeButton: View {
+    let symbol: String
+    let label: String
+    let on: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .bold))
+                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(on ? .black : .white.opacity(0.55))
+                .frame(width: 24, height: 22)
+                .background(on ? .white.opacity(0.9) : .white.opacity(0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressScale())
+        .help(label)
+        .accessibilityLabel(label)
+        .accessibilityValue(on ? tr("Activado", "On") : tr("Desactivado", "Off"))
+    }
+}
+
+struct MediaButton: View {
+    let symbol: String
+    let label: String
+    var size: CGFloat = 15
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: size, weight: .semibold))
+                .foregroundStyle(.white)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 36, height: 32)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressScale())
+        .accessibilityLabel(label)
+    }
+}
+
+struct Artwork: View {
+    let image: NSImage?
+    let size: CGFloat
+    let radius: CGFloat
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .fill(LinearGradient(colors: [.white.opacity(0.22), .white.opacity(0.08)], startPoint: .top, endPoint: .bottom))
+            .overlay {
+                if let image {
+                    Image(nsImage: image).resizable().scaledToFill().transition(.opacity)
+                } else {
+                    Image(systemName: "music.note").font(.system(size: size * 0.42, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.6))
+                }
+            }
+            .frame(width: size, height: size)
+            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .animation(.easeOut(duration: 0.25), value: image != nil)
+    }
+}
+
+/// iOS-style bouncing bars, in a gradient of the cover's colours. Core Animation runs the bounce in the window server,
+/// so hours of music cost the app almost nothing (SwiftUI redrawing it cost 5–13% CPU).
+/// Still when paused or with Reduce Motion.
+struct Waveform: NSViewRepresentable {
+    let colors: [Color]
+    let playing: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeNSView(context: Context) -> WaveformView { WaveformView() }
+
+    func updateNSView(_ view: WaveformView, context: Context) {
+        view.colors = colors.map { NSColor($0).cgColor }
+        view.update(playing: playing, animate: playing && !reduceMotion)
+    }
+}
+
+final class WaveformView: NSView {
+    private static let rest: [CGFloat] = [0.45, 0.8, 0.6, 0.95, 0.5]
+    private let bars = (0..<5).map { _ in CALayer() }
+    private var animating: Bool?  // nil: never applied, so the first update always sets the bars
+    /// The bars are a mask over a left-to-right gradient, so the colours flow across them.
+    private let gradient = CAGradientLayer()
+    private let barMask = CALayer()
+
+    var colors: [CGColor] = [] {
+        didSet {
+            guard colors != oldValue else { return }
+            gradient.colors = colors.count == 1 ? [colors[0], colors[0]] : colors
+        }
+    }
+
+    init() {
+        super.init(frame: NSRect(x: 0, y: 0, width: 21, height: 14))
+        wantsLayer = true
+        gradient.startPoint = CGPoint(x: 0, y: 0.5)
+        gradient.endPoint = CGPoint(x: 1, y: 0.5)
+        gradient.mask = barMask
+        layer?.addSublayer(gradient)
+        bars.forEach { barMask.addSublayer($0); $0.cornerRadius = 1.3; $0.backgroundColor = .white }
+        setAccessibilityElement(false)
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override var intrinsicContentSize: NSSize { NSSize(width: 21, height: 14) }
+
+    // Real sound, when the meter hears it; otherwise the bars' own animation.
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil {
+            AudioMeter.shared.stopListening(self)
+            if live { show(nil) } // back to its own animation, so it isn't left frozen if reused
+            return
+        }
+        AudioMeter.shared.listen(self) { [weak self] levels in self?.show(levels) }
+    }
+
+    private var live = false
+    private var lastStyle: (playing: Bool, animate: Bool)?
+
+    private func show(_ levels: [Float]?) {
+        // Reduce Motion (or paused): the bars stay still whatever the meter says.
+        guard let levels, lastStyle?.animate == true else {
+            if live, let style = lastStyle { live = false; animating = nil; update(playing: style.playing, animate: style.animate) }
+            return
+        }
+        if !live { live = true; bars.forEach { $0.removeAllAnimations() } }
+        CATransaction.begin()
+        // A few readings long, eased: Core Animation glides from where each bar is, so it never steps.
+        CATransaction.setAnimationDuration(0.12)
+        CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
+        for (bar, level) in zip(bars, levels) {
+            bar.transform = CATransform3DMakeScale(1, 0.15 + 0.85 * CGFloat(level), 1)
+        }
+        CATransaction.commit()
+    }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        gradient.frame = bounds
+        barMask.frame = bounds
+        for (i, bar) in bars.enumerated() { // placed, not animated in from 0×0
+            bar.bounds = CGRect(x: 0, y: 0, width: 2.6, height: 14)
+            bar.position = CGPoint(x: bounds.midX + CGFloat(i - 2) * 4.6, y: bounds.midY)
+        }
+        CATransaction.commit()
+    }
+
+    func update(playing: Bool, animate: Bool) {
+        lastStyle = (playing, animate)
+        // Still bars (Reduce Motion) are cheap to reset, so pausing still lowers them.
+        guard !live, animate != animating || !animate else { return }
+        animating = animate
+        for (i, bar) in bars.enumerated() {
+            bar.removeAllAnimations()
+            let still = playing ? Self.rest[i] : 0.25
+            bar.transform = CATransform3DMakeScale(1, still, 1)
+            guard animate else { continue }
+            let bounce = CAKeyframeAnimation(keyPath: "transform.scale.y")
+            // Like a level meter: uneven jumps at uneven times, louder in the middle (where voices and
+            // bass sit), and each bar on its own loop length so the bars never fall into step.
+            // Used when the real meter (AudioMeter) is off or hears nothing.
+            let loudness = [0.7, 0.95, 1, 0.9, 0.75][i]
+            let steps = 14
+            var levels = (0..<steps).map { _ in loudness * Double.random(in: 0.22...1) }
+            levels.append(levels[0]) // loops without a jump
+            var times = (0..<steps).map { Double($0) + Double.random(in: -0.3...0.3) }.map { max(0, $0) / Double(steps) }
+            times[0] = 0
+            times.append(1)
+            bounce.values = levels
+            bounce.keyTimes = times.map { NSNumber(value: $0) }
+            bounce.duration = Double(steps) * Double.random(in: 0.16...0.21)
+            bounce.calculationMode = .cubic
+            bounce.repeatCount = .infinity
+            bar.add(bounce, forKey: "bounce")
+        }
+    }
+}
+
+/// Small capsule button for the island's top-right tools.
+struct ToolButton: View {
+    let icon: String
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 11, weight: .semibold))
+                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(.white.opacity(0.75))
+                .frame(width: 22, height: 22)
+                .background(.white.opacity(0.14), in: Capsule())
+        }
+        .buttonStyle(PressScale())
+        .help(label)
+        .accessibilityLabel(label)
+    }
+}
+
+// MARK: - Shelf
+
+struct ShelfTools: View {
+    let shelf: ShelfModel
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ToolButton(icon: "dot.radiowaves.up.forward", label: tr("Enviar todo por AirDrop", "Send All with AirDrop")) { shelf.airDrop(shelf.shelf.items) }
+            ToolButton(icon: "trash.fill", label: tr("Vaciar el estante", "Clear Shelf")) { shelf.clear() }
+        }
+        .disabled(shelf.shelf.items.isEmpty)
+    }
+}
+
+/// The two places a dragged file can go, like iOS: keep it, or AirDrop it.
+struct DropZones: View {
+    let target: DropZone
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 10) {
+            zone(.shelf, icon: "tray.and.arrow.down.fill", title: tr("Estante", "Shelf"), detail: tr("Guárdalo para arrastrarlo luego", "Keep it to drag out later"))
+            zone(.airdrop, icon: "dot.radiowaves.up.forward", title: "AirDrop", detail: tr("Envíalo a un dispositivo cercano", "Send it to a nearby device"))
+        }
+        .frame(height: 88)
+        .animation(reduceMotion ? IslandMotion.reduced : .spring(response: 0.25, dampingFraction: 0.75), value: target)
+    }
+
+    private func zone(_ zone: DropZone, icon: String, title: String, detail: String) -> some View {
+        let on = target == zone
+        return VStack(spacing: 4) {
+            Image(systemName: icon).font(.system(size: 22, weight: .semibold))
+                .symbolEffect(.bounce, value: on)
+            Text(title).font(.system(size: 13, weight: .semibold))
+            Text(detail).font(.system(size: 11, weight: .medium)).opacity(0.6)
+        }
+        .foregroundStyle(on ? (zone == .airdrop ? Color.blue : .white) : .white.opacity(0.5))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.white.opacity(on ? 0.16 : 0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(.white.opacity(on ? 0.35 : 0.12), style: StrokeStyle(lineWidth: 1.5, dash: on ? [] : [5, 4]))
+        }
+    }
+}
+
+struct ShelfWidget: View {
+    let model: IslandModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var shelf: ShelfModel { model.shelf }
+
+    var body: some View {
+        Group {
+            if shelf.shelf.items.isEmpty {
+                VStack(spacing: 6) {
+                    Image(systemName: "tray").font(.system(size: 24))
+                    Text(tr("Arrastra archivos al notch para guardarlos aquí o enviarlos por AirDrop", "Drag files to the notch to keep them here or send them with AirDrop"))
+                        .font(.system(size: 13, weight: .medium))
+                }
+                .foregroundStyle(.white.opacity(0.45))
+            } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 78), spacing: 8)], spacing: 8) {
+                    ForEach(shelf.shelf.items, id: \.self) { url in
+                        ShelfTile(url: url, thumbnail: shelf.thumbnails[url], model: model)
+                            .transition(.scale(scale: 0.8).combined(with: .opacity))
+                    }
+                }
+                .animation(reduceMotion ? IslandMotion.reduced : .spring(response: 0.3, dampingFraction: 0.85),
+                           value: shelf.shelf.items)
+            }
+        }
+        .onAppear { shelf.prune() }
+    }
+}
+
+/// A shelved file: drag it out to any app (always as a copy); the × (on hover) takes it off the shelf,
+/// leaving the file itself alone; right-click for more.
+struct ShelfTile: View {
+    let url: URL
+    let thumbnail: NSImage?
+    let model: IslandModel
+    @State private var hovering = false
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Group {
+                if let thumbnail { Image(nsImage: thumbnail).resizable().scaledToFit() }
+                else { Image(systemName: "doc.fill").font(.system(size: 26)).foregroundStyle(.white.opacity(0.5)) }
+            }
+            .frame(width: 48, height: 48)
+            Text(url.lastPathComponent)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.white.opacity(0.8))
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+                .frame(height: 26, alignment: .top)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 6)
+        .background(.white.opacity(hovering ? 0.12 : 0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            FileDragSource(url: url, image: thumbnail ?? NSWorkspace.shared.icon(forFile: url.path), menu: menu,
+                           onStart: { model.draggingOut = true }, onEnd: { model.dragOutEnded() })
+        }
+        .overlay(alignment: .topTrailing) {
+            if hovering {
+                Button { model.shelf.remove(url) } label: {
+                    Image(systemName: "xmark.circle.fill").font(.system(size: 14))
+                        .symbolRenderingMode(.palette).foregroundStyle(.black, .white.opacity(0.8))
+                }
+                .buttonStyle(PressScale())
+                .accessibilityLabel(tr("Quitar \(url.lastPathComponent) del estante", "Remove \(url.lastPathComponent) from the Shelf"))
+                .padding(4)
+            }
+        }
+        .onHover { hovering = $0 }
+        .help(url.path)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(url.lastPathComponent)
+        .accessibilityAction(named: tr("Abrir", "Open")) { NSWorkspace.shared.open(url) }
+        .accessibilityAction(named: tr("Quitar del estante", "Remove from Shelf")) { model.shelf.remove(url) }
+    }
+
+    private var menu: [(String, () -> Void)] {
+        [(tr("Abrir", "Open"), { NSWorkspace.shared.open(url) }),
+         (tr("Mostrar en Finder", "Show in Finder"), { NSWorkspace.shared.activateFileViewerSelecting([url]) }),
+         (tr("Enviar por AirDrop", "Send with AirDrop"), { model.shelf.airDrop([url]) }),
+         (tr("Quitar del estante", "Remove from Shelf"), { model.shelf.remove(url) })]
+    }
+}
+
+/// AppKit drag source for a shelved file. SwiftUI's drags can't be limited, and Finder could then *move*
+/// the user's file (or the Dock's Trash delete it); this one only ever offers a copy, and says when it ends.
+struct FileDragSource: NSViewRepresentable {
+    let url: URL
+    let image: NSImage
+    let menu: [(String, () -> Void)]
+    let onStart: () -> Void
+    let onEnd: () -> Void
+
+    func makeNSView(context: Context) -> DragSourceView { DragSourceView() }
+
+    func updateNSView(_ view: DragSourceView, context: Context) {
+        view.url = url
+        view.image = image
+        view.actions = menu
+        view.onStart = onStart
+        view.onEnd = onEnd
+    }
+}
+
+final class DragSourceView: NSView, NSDraggingSource {
+    var url: URL?
+    var image: NSImage?
+    var actions: [(String, () -> Void)] = []
+    var onStart: (() -> Void)?
+    var onEnd: (() -> Void)?
+    private var downAt: NSPoint?
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) { downAt = event.locationInWindow }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let start = downAt, let url,
+              hypot(event.locationInWindow.x - start.x, event.locationInWindow.y - start.y) > 3 else { return }
+        downAt = nil
+        let item = NSDraggingItem(pasteboardWriter: url as NSURL)
+        let side: CGFloat = 48
+        item.setDraggingFrame(NSRect(x: bounds.midX - side / 2, y: bounds.midY - side / 2, width: side, height: side),
+                              contents: image)
+        onStart?()
+        beginDraggingSession(with: [item], event: event, source: self)
+    }
+
+    func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
+        .copy
+    }
+
+    func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+        onEnd?()
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let menu = NSMenu()
+        for (index, action) in actions.enumerated() {
+            if index == actions.count - 1 { menu.addItem(.separator()) }
+            let item = NSMenuItem(title: action.0, action: #selector(run(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = index
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    @objc private func run(_ item: NSMenuItem) { actions[item.tag].1() }
+}
+
+// MARK: - Calendar
+
+extension AgendaEvent {
+    var tint: Color { Color(red: color[0], green: color[1], blue: color[2]) }
+}
+
+struct CalendarWidget: View {
+    let calendar: CalendarMonitor
+
+    var body: some View {
+        VStack(spacing: 12) {
+            content
+            RemindersSection(calendar: calendar)
+        }
+        .onAppear { calendar.refreshAccess() } // you may have just changed it in System Settings
+    }
+
+    @ViewBuilder private var content: some View {
+        switch calendar.access {
+        case .unknown:
+            message("calendar.badge.plus", tr("Dynamic Notch necesita acceso a tus calendarios para mostrar tus eventos", "Dynamic Notch needs access to your calendars to show your events"),
+                    action: (tr("Permitir acceso", "Allow Access"), { calendar.requestAccess() }))
+        case .denied:
+            message("calendar.badge.exclamationmark", tr("Dynamic Notch no tiene acceso a tus calendarios", "Dynamic Notch doesn’t have access to your calendars"),
+                    action: (tr("Abrir Ajustes", "Open Settings"), { CalendarMonitor.openPrivacySettings("Privacy_Calendars") }))
+        case .granted:
+            // Re-evaluated every minute: "en 25 min" counts down, ended events drop off.
+            TimelineView(.everyMinute) { context in
+                let upcoming = Agenda.upcoming(calendar.events, now: context.date, limit: 4)
+                if upcoming.isEmpty {
+                    message("calendar", tr("Nada más en tu calendario por hoy ni mañana", "Nothing else on your calendar today or tomorrow"), action: nil)
+                } else {
+                    VStack(spacing: 6) {
+                        ForEach(upcoming) { EventRow(event: $0, now: context.date) { CalendarMonitor.open($0) } }
+                    }
+                }
+            }
+        }
+    }
+
+    private func message(_ icon: String, _ text: String, action: (String, () -> Void)?) -> some View {
+        VStack(spacing: 8) {
+            Image(systemName: icon).font(.system(size: 24))
+            Text(text).font(.system(size: 13, weight: .medium))
+            if let action {
+                Button(action.0, action: action.1)
+                    .buttonStyle(PressScale())
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12).padding(.vertical, 5)
+                    .background(.white.opacity(0.16), in: Capsule())
+            }
+        }
+        .foregroundStyle(.white.opacity(0.45))
+    }
+
+    /// "4 min", "1 h 20 min", "ahora".
+    static func until(_ date: Date, now: Date) -> String {
+        let minutes = Int((date.timeIntervalSince(now) / 60).rounded(.up))
+        if minutes <= 0 { return tr("ahora", "now") }
+        return minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h" + (minutes % 60 == 0 ? "" : " \(minutes % 60) min")
+    }
+}
+
+/// Today's reminders (overdue included), checked off right here like in Reminders.
+struct RemindersSection: View {
+    let calendar: CalendarMonitor
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        switch calendar.reminderAccess {
+        case .unknown:
+            Button { calendar.requestReminderAccess() } label: {
+                Label(tr("Mostrar recordatorios de hoy", "Show Today’s Reminders"), systemImage: "checklist")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.7))
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(.white.opacity(0.1), in: Capsule())
+            }
+            .buttonStyle(PressScale())
+        case .denied:
+            Button(tr("Recordatorios sin acceso · Abrir Ajustes", "No access to Reminders · Open Settings")) { CalendarMonitor.openPrivacySettings("Privacy_Reminders") }
+                .buttonStyle(PressScale())
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.white.opacity(0.4))
+        case .granted:
+            let due = Agenda.dueToday(calendar.reminders, now: Date())
+            if !due.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(tr("Recordatorios", "Reminders"))
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.45))
+                        .padding(.leading, 4)
+                    ForEach(due.prefix(5)) { ReminderRow(reminder: $0) { calendar.complete($0) } }
+                }
+                .animation(reduceMotion ? IslandMotion.reduced : .spring(response: 0.3, dampingFraction: 0.85), value: due)
+            }
+        }
+    }
+}
+
+struct ReminderRow: View {
+    let reminder: AgendaReminder
+    let complete: (AgendaReminder) -> Void
+    @State private var done = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button {
+                done = true
+                // Like Reminders: the circle fills, then the row leaves.
+                Task { try? await Task.sleep(for: .milliseconds(450)); complete(reminder) }
+            } label: {
+                Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 17))
+                    .foregroundStyle(tint)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .buttonStyle(PressScale())
+            .disabled(done)
+            .accessibilityLabel(tr("Marcar \(reminder.title) como hecho", "Mark \(reminder.title) as completed"))
+            Text(reminder.title)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.white.opacity(done ? 0.4 : 1))
+                .strikethrough(done)
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            Text(detail)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(overdue ? .red.opacity(0.9) : .white.opacity(0.45))
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .transition(.opacity.combined(with: .move(edge: .leading)))
+    }
+
+    private var tint: Color { Color(red: reminder.color[0], green: reminder.color[1], blue: reminder.color[2]) }
+    private var overdue: Bool { (reminder.due ?? .distantFuture) < Calendar.current.startOfDay(for: Date()) }
+
+    private var detail: String {
+        guard let due = reminder.due else { return "" }
+        if overdue { return tr("Vencido", "Overdue") }
+        return reminder.hasTime ? due.formatted(date: .omitted, time: .shortened) : tr("Hoy", "Today")
+    }
+}
+
+struct EventRow: View {
+    let event: AgendaEvent
+    let now: Date
+    let open: (AgendaEvent) -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Capsule().fill(event.tint).frame(width: 4, height: 30)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(event.title).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                Text(detail).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            if let url = event.meetingURL, !event.isAllDay, event.start.timeIntervalSince(now) < 15 * 60 {
+                Button(tr("Unirse", "Join")) { NSWorkspace.shared.open(url) }
+                    .buttonStyle(PressScale())
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12).padding(.vertical, 5)
+                    .background(Color.green.opacity(0.8), in: Capsule())
+            } else if !event.isAllDay {
+                Text(event.start > now ? tr("en ", "in ") + CalendarWidget.until(event.start, now: now) : tr("ahora", "now"))
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(event.start > now ? .white.opacity(0.55) : event.tint)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .contentShape(Rectangle())
+        .onTapGesture { open(event) }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private var detail: String {
+        let time: String
+        if event.isAllDay {
+            time = (Calendar.current.isDateInTomorrow(event.start) ? tr("Mañana · ", "Tomorrow · ") : "") + tr("Todo el día", "All day")
+        } else {
+            let day = Calendar.current.isDateInTomorrow(event.start) ? tr("Mañana · ", "Tomorrow · ") : ""
+            time = day + event.start.formatted(date: .omitted, time: .shortened) + " – "
+                + event.end.formatted(date: .omitted, time: .shortened)
+        }
+        return [time, event.location].compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+// MARK: - Timer
+
+struct TimerWidget: View {
+    let model: IslandModel
+    private let presets = [1, 5, 10, 15, 25]
+
+    var body: some View {
+        if let countdown = model.countdown {
+            HStack(spacing: 18) {
+                TimelineView(.periodic(from: .secondBoundary, by: 1)) { context in
+                    HStack(spacing: 18) {
+                        ProgressRing(value: 1 - countdown.progress(at: context.date), color: .orange, lineWidth: 5)
+                            .frame(width: 52, height: 52)
+                            .animation(.linear(duration: 1), value: context.date)
+                        Text(TimeFormat.duration(countdown.remaining(at: context.date).rounded(.up)))
+                            .font(.system(size: 40, weight: .light, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(.white)
+                            .contentTransition(.numericText(countsDown: true))
+                            .animation(.default, value: context.date)
+                    }
+                }
+                Spacer()
+                RoundButton(title: tr("Cancelar", "Cancel"), tint: .gray) { model.cancelTimer() }
+            }
+        } else {
+            HStack(spacing: 8) {
+                ForEach(presets, id: \.self) { minutes in
+                    Button { model.startTimer(minutes: minutes) } label: {
+                        VStack(spacing: 0) {
+                            Text("\(minutes)").font(.system(size: 22, weight: .semibold, design: .rounded))
+                            Text("min").font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.55))
+                        }
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 64)
+                        .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
+                    .buttonStyle(PressScale())
+                    .accessibilityLabel(tr("\(minutes) minutos", "\(minutes) minutes"))
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Clipboard
+
+private let clipboardLayoutKey = "clipboardGrid"
+
+struct ClipboardTools: View {
+    let model: IslandModel
+    @AppStorage(clipboardLayoutKey) private var grid = true
+
+    var body: some View {
+        HStack(spacing: 6) {
+            toolButton(grid ? "list.bullet" : "square.grid.2x2.fill", label: grid ? tr("Ver en lista", "View as List") : tr("Ver en cuadrícula", "View as Grid")) {
+                grid.toggle()
+            }
+            toolButton("trash.fill", label: tr("Borrar historial", "Clear History")) { model.clearClipboard() }
+                .disabled(model.clipboard.items.isEmpty)
+        }
+    }
+
+    private func toolButton(_ icon: String, label: String, action: @escaping () -> Void) -> some View {
+        ToolButton(icon: icon, label: label, action: action)
+    }
+}
+
+struct ClipboardWidget: View {
+    let model: IslandModel
+    @AppStorage(clipboardLayoutKey) private var grid = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        if model.clipboard.items.isEmpty {
+            VStack(spacing: 6) {
+                Image(systemName: "doc.on.clipboard").font(.system(size: 24))
+                Text(tr("Copia un texto o una imagen y aparecerá aquí", "Copy some text or an image and it will appear here")).font(.system(size: 13, weight: .medium))
+            }
+            .foregroundStyle(.white.opacity(0.45))
+        } else {
+            // The newest copy large, with what it is; the rest below as a grid or a list.
+            VStack(alignment: .leading, spacing: 8) {
+                SectionTitle(tr("Último copiado", "Last copied"))
+                if let latest = model.clipboard.items.first {
+                    cell(latest, style: .latest).id(latest.id)
+                        .transition(.blurSwap(reduceMotion: reduceMotion))
+                }
+                let older = Array(model.clipboard.items.dropFirst())
+                if !older.isEmpty {
+                    SectionTitle(tr("Anteriores", "Earlier")).padding(.top, 4)
+                    Group {
+                        if grid {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 8) {
+                                ForEach(older) { item in cell(item, style: .card) }
+                            }
+                        } else {
+                            LazyVStack(spacing: 5) {
+                                ForEach(older) { item in cell(item, style: .row) }
+                            }
+                        }
+                    }
+                    .transition(.blurSwap(reduceMotion: reduceMotion))
+                }
+            }
+            .animation(reduceMotion ? IslandMotion.reduced : .spring(response: 0.32, dampingFraction: 0.84), value: grid)
+            .animation(reduceMotion ? IslandMotion.reduced : .spring(response: 0.3, dampingFraction: 0.8), value: model.justCopied)
+            .animation(reduceMotion ? IslandMotion.reduced : .spring(response: 0.3, dampingFraction: 0.85),
+                       value: model.clipboard.items.map(\.id))
+        }
+    }
+
+    private enum CellStyle { case latest, card, row }
+
+    private func cell(_ item: ClipItem, style: CellStyle) -> some View {
+        let grid = style != .row
+        return Button { model.copy(item) } label: {
+            Group {
+                switch style {
+                case .latest: ClipLatest(item: item, thumbnail: model.thumbnails[item.id])
+                case .card: ClipCard(item: item, thumbnail: model.thumbnails[item.id])
+                case .row: ClipRow(item: item, thumbnail: model.thumbnails[item.id])
+                }
+            }
+            .overlay {
+                if model.justCopied == item.id {
+                    Label(tr("Copiado", "Copied"), systemImage: "checkmark.circle.fill")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(.green.opacity(0.88), in: RoundedRectangle(cornerRadius: grid ? 12 : 9, style: .continuous))
+                        .transition(.blurSwap(reduceMotion: reduceMotion))
+                }
+            }
+        }
+        .buttonStyle(PressScale())
+        .help(tr("Copiar de nuevo", "Copy Again"))
+        .accessibilityLabel(item.accessibilityText)
+    }
+}
+
+private struct ClipCard: View {
+    let item: ClipItem
+    let thumbnail: NSImage?
+
+    var body: some View {
+        Group {
+            switch item.content {
+            case .text(let text):
+                Text(text.prefix(300))
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .padding(8)
+            case .image:
+                ImageThumb(image: thumbnail)
+            }
+        }
+        .frame(height: 64)
+        .frame(maxWidth: .infinity)
+        .background(.white.opacity(0.1))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
+/// The newest copy: a few lines of the text (or a bigger picture) and what kind of thing it is.
+private struct ClipLatest: View {
+    let item: ClipItem
+    let thumbnail: NSImage?
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            switch item.content {
+            case .text(let text):
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(text.prefix(400).trimmingCharacters(in: .whitespacesAndNewlines))
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.9))
+                        .lineLimit(3)
+                        .multilineTextAlignment(.leading)
+                    Text(Self.describe(text))
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.4))
+                }
+            case .image:
+                ImageThumb(image: thumbnail)
+                    .frame(width: 96, height: 64)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                Text(tr("Imagen", "Image"))
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.9))
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    /// "Enlace", or "Texto · 3 líneas · 120 caracteres".
+    static func describe(_ text: String) -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let url = URL(string: trimmed), url.scheme?.hasPrefix("http") == true, !trimmed.contains(" ") {
+            return tr("Enlace · \(url.host ?? trimmed)", "Link · \(url.host ?? trimmed)")
+        }
+        let lines = trimmed.split(whereSeparator: \.isNewline).count
+        let count = trimmed.count
+        return tr("Texto", "Text") + (lines > 1 ? tr(" · \(lines) líneas", " · \(lines) lines") : "") + " · \(count) "
+            + (count == 1 ? tr("carácter", "character") : tr("caracteres", "characters"))
+    }
+}
+
+private struct ClipRow: View {
+    let item: ClipItem
+    let thumbnail: NSImage?
+
+    var body: some View {
+        HStack(spacing: 10) {
+            switch item.content {
+            case .text(let text):
+                Image(systemName: "text.alignleft")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .frame(width: 26, height: 26)
+                Text(text.prefix(200).replacingOccurrences(of: "\n", with: " "))
+                    .lineLimit(1)
+            case .image:
+                ImageThumb(image: thumbnail)
+                    .frame(width: 26, height: 26)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                Text(tr("Imagen", "Image"))
+            }
+            Spacer(minLength: 0)
+        }
+        .font(.system(size: 12))
+        .foregroundStyle(.white.opacity(0.85))
+        .padding(.horizontal, 6)
+        .frame(height: 34)
+        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+    }
+}
+
+private struct ImageThumb: View {
+    let image: NSImage?
+
+    var body: some View {
+        if let image {
+            // Overlay on a flexible base so the image fills the cell without its own size widening the layout.
+            Color.clear
+                .overlay { Image(nsImage: image).resizable().scaledToFill() }
+                .clipped()
+        } else {
+            Image(systemName: "photo").foregroundStyle(.white.opacity(0.5))
+        }
+    }
+}
+
+extension ClipItem {
+    var accessibilityText: String {
+        switch content {
+        case .text(let text): tr("Copiar: \(text.prefix(80))", "Copy: \(text.prefix(80))")
+        case .image: tr("Copiar imagen", "Copy image")
+        }
+    }
+}
+
+// MARK: - Battery
+
+/// A thin line between groups of the same tab (Mac · accessories · storage in Sistema).
+struct SectionDivider: View {
+    var body: some View {
+        Rectangle().fill(.white.opacity(0.12)).frame(height: 1)
+            .padding(.horizontal, 6).padding(.vertical, 6)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Small grey heading over a group of rows ("Baterías", "Almacenamiento").
+struct SectionTitle: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.white.opacity(0.45))
+            .padding(.leading, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Smaller label for a group inside a section ("Conectados a este Mac", "Sin conectar").
+private struct GroupCaption: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(.white.opacity(0.35))
+            .padding(.leading, 6).padding(.top, 2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+struct BatteryWidget: View {
+    let power: PowerMonitor
+
+    var body: some View {
+        VStack(spacing: 6) {
+                SectionTitle(tr("Baterías", "Batteries")).padding(.bottom, 2)
+                if let mac = power.power {
+                    // Ticks once a second only while there is an estimate to count down (and only while shown).
+                    TimelineView(.periodic(from: .secondBoundary, by: power.estimateEnd == nil ? 3600 : 1)) { context in
+                        BatteryRow(symbol: "laptopcomputer", name: "MacBook",
+                                   detail: Self.detail(mac, end: power.estimateEnd, now: context.date),
+                                   levels: [Level(label: nil, value: mac.percent, charging: mac.isCharging && mac.percent < 100,
+                                                  full: mac.onAC && mac.percent >= 100, lowPower: mac.lowPower)])
+                    }
+                    SectionDivider()
+                }
+                // Two groups, so the AirPods in your ears never read as the ones left in a drawer.
+                if !power.devices.isEmpty {
+                    GroupCaption(tr("Conectados a este Mac", "Connected to this Mac"))
+                    ForEach(power.devices) { device in
+                        BatteryRow(symbol: device.symbol, name: device.name, detail: nil, levels: Self.levels(device))
+                    }
+                }
+                if !power.recentDevices.isEmpty {
+                    GroupCaption(tr("Sin conectar", "Not connected"))
+                    ForEach(power.recentDevices) { device in
+                        BatteryRow(symbol: device.symbol, name: device.name,
+                                   detail: tr("Último nivel conocido", "Last known level"), levels: Self.levels(device))
+                            .opacity(0.5)
+                    }
+                }
+                if power.devices.isEmpty && power.recentDevices.isEmpty {
+                    Text(tr("Sin dispositivos Bluetooth", "No Bluetooth devices"))
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.4))
+                        .padding(.vertical, 4)
+                }
+        }
+        .onAppear { power.refreshNow() }
+    }
+
+    static func detail(_ mac: PowerState, end: Date?, now: Date) -> String {
+        let seconds = end.map { Int($0.timeIntervalSince(now)) }.flatMap { $0 > 0 ? $0 : nil }
+        let time = seconds.map(localizedDuration)
+        if mac.isCharging { return time.map { tr("Cargando · completa en \($0)", "Charging · full in \($0)") } ?? tr("Cargando", "Charging") }
+        if mac.onAC {
+            return mac.percent >= 100 ? tr("Cargado · conectado a la corriente", "Charged · connected to power")
+                                      : tr("Conectado a la corriente", "Connected to power")
+        }
+        return time.map { tr("\($0) restantes", "\($0) remaining") } ?? tr("Calculando tiempo restante…", "Calculating time remaining…")
+    }
+
+    static func levels(_ device: DeviceBattery) -> [Level] {
+        // pmset keeps saying "charging" for full AirPods sitting in a plugged case: full is never charging.
+        func level(_ label: String?, _ value: Int?, _ charging: Bool, symbol: String? = nil) -> Level {
+            Level(label: label, symbol: symbol, value: value, charging: charging && (value ?? 100) < 100,
+                  full: charging && value == 100)
+        }
+        if let main = device.main { return [level(nil, main, device.charging)] }
+        let buds = device.budsMatch ? [level(nil, device.left, device.charging)]
+            : [level(tr("I", "L"), device.left, device.charging), level(tr("D", "R"), device.right, device.charging)]
+        return (buds + [level(nil, device.caseLevel, device.caseCharging, symbol: device.caseSymbol)])
+            .filter { $0.value != nil }
+    }
+}
+
+struct Level: Hashable {
+    var label: String?
+    var symbol: String?
+    var value: Int?
+    var charging = false
+    /// Full and still on the charger.
+    var full = false
+    /// Low Power Mode: shown yellow, whatever else is going on (as on iPhone).
+    var lowPower = false
+}
+
+private struct BatteryRow: View {
+    let symbol: String
+    let name: String
+    let detail: String?
+    let levels: [Level]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The device itself (not just its case) is charging: its icon breathes until it's full.
+    private var pulsing: Bool { (levels.first { $0.symbol == nil }?.charging ?? false) && !reduceMotion }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol)
+                .font(.system(size: 16, weight: .medium))
+                .symbolEffect(.pulse, options: .repeating, isActive: pulsing)
+                .frame(width: 30)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                if let detail {
+                    Text(detail).font(.system(size: 11)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 8)
+            ForEach(levels, id: \.self) { level in
+                HStack(spacing: 3) {
+                    if let label = level.label {
+                        Text(label).font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.5))
+                            .accessibilityLabel(label == tr("I", "L") ? tr("izquierdo", "left") : tr("derecho", "right"))
+                    }
+                    if let symbol = level.symbol {
+                        Image(systemName: symbol).font(.system(size: 10)).foregroundStyle(.white.opacity(0.5))
+                    }
+                    if level.charging {
+                        Image(systemName: "bolt.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(.green)
+                            .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion)
+                            .accessibilityLabel(tr("cargando", "charging"))
+                    }
+                    LevelBadge(level: level.value ?? 0, charging: level.charging, lowPower: level.lowPower)
+                }
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 10)
+        .frame(height: 40)
+        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background { ChargeGlow(charging: levels.contains(where: \.charging), full: levels.contains(where: \.full),
+                                 tint: levels.contains(where: \.lowPower) ? .yellow : .green) }
+        .accessibilityElement(children: .combine)
+        .accessibilityValue([levels.contains(where: \.full) ? tr("Cargado y conectado", "Charged and connected") : nil,
+                            levels.contains(where: \.lowPower) ? tr("Modo de bajo consumo", "Low Power Mode") : nil]
+            .compactMap { $0 }.joined(separator: ", "))
+    }
+}
+
+/// Green behind a battery row: breathing while it charges, steady once it's full on the charger.
+private struct ChargeGlow: View {
+    let charging: Bool
+    let full: Bool
+    var tint = Color.green
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        if charging && !reduceMotion {
+            shape.fill(tint).phaseAnimator([0.08, 0.24]) { glow, opacity in glow.opacity(opacity) }
+                animation: { _ in .easeInOut(duration: 1.3) }
+        } else if charging || full {
+            shape.fill(tint.opacity(charging ? 0.16 : 0.24))
+        }
+    }
+}
+
+/// The island opening 5 minutes before a Calendar event: what, when (counting down), and a way in.
+private struct MeetingAlert: View {
+    let event: AgendaEvent
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Capsule().fill(event.tint).frame(width: 5, height: 44).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(event.title).font(.system(size: 18, weight: .semibold, design: .rounded)).lineLimit(1)
+                TimelineView(.periodic(from: .secondBoundary, by: 1)) { context in
+                    let seconds = Int(event.start.timeIntervalSince(context.date))
+                    Text(seconds > 0 ? tr("Empieza en ", "Starts in ") + localizedDuration(seconds: seconds) : tr("Empieza ahora", "Starting now"))
+                        .font(.system(size: 13, weight: .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(.white.opacity(0.6))
+                        // VoiceOver reads a steady start time, not a label that changes every second.
+                        .accessibilityLabel(tr("Empieza a las ", "Starts at ") + event.start.formatted(date: .omitted, time: .shortened))
+                }
+            }
+            .foregroundStyle(.white)
+            Spacer(minLength: 8)
+            if let url = event.meetingURL {
+                Button(tr("Unirse", "Join")) { NSWorkspace.shared.open(url) }
+                    .buttonStyle(PressScale())
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 16).padding(.vertical, 7)
+                    .background(Color.green.opacity(0.85), in: Capsule())
+            } else {
+                Button(tr("Ver", "View")) { CalendarMonitor.open(event) }
+                    .buttonStyle(PressScale())
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 16).padding(.vertical, 7)
+                    .background(.white.opacity(0.18), in: Capsule())
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .onAppear {
+            AccessibilityNotification.Announcement(tr("Reunión en 5 minutos: \(event.title)", "Meeting in 5 minutes: \(event.title)")).post()
+        }
+    }
+}
+
+// MARK: - Shared
+
+extension MediaPlayer {
+    /// The player's name in Isla's language (IslaCore's `name` is Spanish only).
+    var displayName: String { self == .music ? tr("Música", "Music") : "Spotify" }
+}
+
+/// `spokenDuration` in Isla's language: "3 hours, 22 minutes, 12 seconds" in English.
+func localizedDuration(seconds: Int) -> String {
+    if appLanguage == .spanish { return spokenDuration(seconds: seconds) }
+    let formatter = DateComponentsFormatter()
+    formatter.unitsStyle = .full
+    formatter.allowedUnits = [.hour, .minute, .second]
+    formatter.zeroFormattingBehavior = .dropAll
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.locale = Locale(identifier: "en_US")
+    formatter.calendar = calendar
+    return formatter.string(from: TimeInterval(seconds)) ?? "\(seconds) seconds"
+}
+
+/// The round, tinted buttons of the iOS Clock app.
+struct RoundButton: View {
+    let title: String
+    let tint: Color
+    let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(tint == .gray ? .white : tint)
+                .frame(width: 70, height: 70)
+                .background(tint.opacity(tint == .gray ? 0.28 : 0.22), in: Circle())
+                .opacity(isEnabled ? 1 : 0.4)
+        }
+        .buttonStyle(PressScale())
+    }
+}
+
+extension Date {
+    /// Fixed anchor for once-a-second timelines, so ticks land on whole seconds.
+    static let secondBoundary = Date(timeIntervalSinceReferenceDate: 0)
+}
+
+// MARK: - Song change
+
+/// Slides sideways and blurs: the old title leaves to the left, the next comes in from the right.
+private struct SlideBlur: ViewModifier {
+    let x: CGFloat
+
+    func body(content: Content) -> some View {
+        content.offset(x: x).blur(radius: x == 0 ? 0 : 6).opacity(x == 0 ? 1 : 0)
+    }
+}
+
+/// Half a turn around the vertical axis: the old cover turns away, then the new one turns in (180° in all).
+private struct Flip: ViewModifier {
+    let angle: Double
+
+    func body(content: Content) -> some View {
+        content
+            .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
+            .opacity(abs(angle) < 90 ? 1 : 0)
+    }
+}
+
+extension AnyTransition {
+    @MainActor static func trackSlide(reduceMotion: Bool) -> AnyTransition {
+        if reduceMotion { return .opacity }
+        return .asymmetric(
+            insertion: .modifier(active: SlideBlur(x: 28), identity: SlideBlur(x: 0))
+                .animation(.spring(response: 0.4, dampingFraction: 0.86).delay(0.08)),
+            removal: .modifier(active: SlideBlur(x: -28), identity: SlideBlur(x: 0))
+                .animation(.easeIn(duration: 0.2)))
+    }
+
+    @MainActor static func coverFlip(reduceMotion: Bool) -> AnyTransition {
+        if reduceMotion { return .opacity }
+        return .asymmetric(
+            insertion: .modifier(active: Flip(angle: -90), identity: Flip(angle: 0))
+                .animation(.easeOut(duration: 0.24).delay(0.2)),
+            removal: .modifier(active: Flip(angle: 90), identity: Flip(angle: 0))
+                .animation(.easeIn(duration: 0.2)))
+    }
+}

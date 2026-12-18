@@ -1,0 +1,49 @@
+#!/bin/zsh
+# Builds "build/Dynamic Notch.app": a real app, so macOS shows permission prompts in its name.
+# Usage: scripts/bundle.sh [--open | --install | --dmg]
+#   --install: copies it to /Applications and opens it there (the login item points to that copy).
+#   --dmg:     builds build/Dynamic-Notch-<version>.dmg to share: drag the app onto Applications.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+swift build -c release
+NAME="Dynamic Notch"
+APP="build/$NAME.app"
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS"
+cp "$(swift build -c release --show-bin-path)/Isla" "$APP/Contents/MacOS/$NAME"
+cp Resources/Info.plist "$APP/Contents/Info.plist"
+mkdir -p "$APP/Contents/Resources"
+cp -R Resources/en.lproj Resources/es.lproj "$APP/Contents/Resources/" # permission prompts per language
+cp Resources/limpieza-mac.sh "$APP/Contents/Resources/limpieza-mac.sh" # the cleaner Sistema runs
+# macOS remembers permissions (calendar, camera…) per signer. With your Apple Development certificate the
+# signer is the same on every rebuild, so it asks only once; an ad-hoc signature ("-") changes with every
+# build and makes it ask again. The DMG is always ad-hoc: a development certificate means nothing on other
+# Macs and would put your name and team in the download.
+IDENTITY=$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Apple Development|Developer ID Application/ {print $2; exit}' || true)
+[[ "${1:-}" == --dmg ]] && IDENTITY=-
+codesign --force --sign "${IDENTITY:--}" "$APP"
+echo "Listo: $APP"
+case "${1:-}" in
+  --open) open "$APP" ;;
+  --install)
+    pkill -x "$NAME" 2>/dev/null || true
+    pkill -x Isla 2>/dev/null || true # versions before 0.15 were called Isla
+    sleep 0.5
+    rm -rf /Applications/Isla.app "/Applications/$NAME.app"
+    cp -R "$APP" "/Applications/$NAME.app"
+    open "/Applications/$NAME.app"
+    echo "Instalada en /Applications/$NAME.app" ;;
+  --dmg)
+    VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Resources/Info.plist)
+    STAGE=build/dmg
+    rm -rf "$STAGE"; mkdir -p "$STAGE"
+    cp -R "$APP" "$STAGE/"
+    ln -s /Applications "$STAGE/Applications" # drag the app onto this
+    DMG="build/Dynamic-Notch-$VERSION.dmg"
+    rm -f "$DMG"
+    hdiutil create -volname "$NAME" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG" >/dev/null
+    rm -rf "$STAGE"
+    echo "DMG: $DMG" ;;
+  "") ;;
+  *) echo "Opción desconocida: $1 (usa --open, --install o --dmg)" >&2; exit 1 ;;
+esac

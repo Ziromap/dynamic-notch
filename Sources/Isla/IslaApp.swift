@@ -1,0 +1,315 @@
+import AppKit
+import IslaCore
+import ServiceManagement
+import SwiftUI
+
+@main
+struct IslaApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+
+    var body: some Scene {
+        MenuBarExtra("Dynamic Notch", systemImage: "capsule.fill") {
+            Button(tr("Ajustes…", "Settings…")) { delegate.showSettings() }
+                .keyboardShortcut(",")
+            LoginItemToggle()
+            Divider()
+            Button(tr("Salir de Dynamic Notch", "Quit Dynamic Notch")) { NSApp.terminate(nil) }
+                .keyboardShortcut("q")
+        }
+    }
+}
+
+/// "Abrir al iniciar sesión": macOS's own login items (System Settings › General › Login Items).
+/// Only for the packaged app: a bare `swift run` binary has nothing for macOS to launch.
+struct LoginItemToggle: View {
+    @State private var enabled = SMAppService.mainApp.status == .enabled
+
+    var body: some View {
+        Toggle(tr("Abrir al iniciar sesión", "Open at login"), isOn: Binding(get: { enabled }, set: { on in
+            try? on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
+            UserDefaults.standard.set(!on, forKey: "loginItemOff")
+            enabled = SMAppService.mainApp.status == .enabled
+        }))
+        .disabled(Bundle.main.bundleIdentifier == nil)
+    }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let panel = IslandPanel()
+    private let keys = KeyPanel()
+    /// The notch (or fallback pill) in screen coordinates, set by layout().
+    private var notch = NSRect.zero
+    private let model = IslandModel()
+    func showSettings() { model.showSettings() }
+
+    /// Opening Isla again (Spotlight, Launchpad, Applications) while it runs shows Ajustes: the usual way
+    /// back into a menu bar app whose icon macOS hid behind the notch.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showSettings()
+        return false
+    }
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory) // no Dock icon; set before launch finishes so it never flashes
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // QA hooks: open the island in a given state for screenshots.
+        let env = ProcessInfo.processInfo.environment
+        if env["ISLA_EXPANDED"] != nil { model.expanded = true }
+        if let tab = env["ISLA_TAB"].flatMap(IslandTab.init(rawValue:)), model.visibleTabs.contains(tab) || tab == .settings {
+            model.tab = tab
+            // Again once launch settles: music already playing on the Mac would otherwise take the island.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.model.tab = tab }
+        }
+        if env["ISLA_STOPWATCH"] != nil { model.toggleStopwatch() }
+        if env["ISLA_TIMER"] != nil { model.startTimer(minutes: 5) }
+        if env["ISLA_MUSIC"] != nil { model.media.demo() }
+        if let theme = env["ISLA_THEME"].flatMap(IslandTheme.init(rawValue:)) { // QA: a theme, for this run only
+            let saved = UserDefaults.standard.object(forKey: "theme")
+            model.theme = theme
+            UserDefaults.standard.set(saved, forKey: "theme") // the saved choice stays as it was
+        }
+        if env["ISLA_CLIPBOARD"] != nil { // QA: sample copies, without reading the real clipboard
+            for text in ["Nota de la reunión", "https://www.apple.com/macbook-air/",
+                         "Hola equipo,\nos comparto el resumen de la semana.\nRevisen los puntos pendientes."] {
+                _ = model.clipboard.add(.text(text))
+            }
+        }
+        if env["ISLA_CALENDAR"] != nil { model.calendar.demo() }
+        if env["ISLA_STORAGE"] != nil { model.storage.demo() } // QA: a sample cleanup list, no script run
+        if let files = env["ISLA_SHELF"] { // QA: shelve these paths (":"-separated) for screenshots
+            model.shelf.add(files.split(separator: ":").map { URL(fileURLWithPath: String($0)) })
+        }
+        if env["ISLA_SETTINGS"] != nil { showSettings() } // QA: the island open on Ajustes
+        if env["ISLA_DROP"] != nil { model.drop = .airdrop } // QA: the drop zones, as while dragging
+        if env["ISLA_CYCLE"] != nil { // QA: opens and closes every 2 s to check the animation
+            Task { [model] in
+                while true { try? await Task.sleep(for: .seconds(2)); model.expanded.toggle() }
+            }
+        }
+        let pods = DeviceBattery(id: "demo", name: "AirPods Pro", kind: "Headphones", left: 100, right: 95, caseLevel: 56)
+        switch env["ISLA_DEMO"] {
+        case "airpods": model.handle(.deviceConnected(pods))
+        case "charging": model.handle(.chargerConnected(percent: 97))
+        case "battery": model.power.demo()
+        case "low": model.handle(.deviceLow(pods, percent: 15))
+        default: break
+        }
+        model.onHoverExpandedChange = { [weak self] open in self?.setKeyboardFocus(open) }
+        panel.allowsKey = { [weak model] in
+            guard let model else { return false }
+            return model.expanded && !model.hiddenForFullScreen
+        }
+        model.cursorNearIsland = { [weak self] in self?.panel.frame.contains(NSEvent.mouseLocation) ?? false }
+        model.cursorInIsland = { [weak self] in
+            guard let self, let model = self.model as IslandModel? else { return false }
+            let size = model.expanded ? IslandView.expandedSize(for: self.notch.size, content: model.contentHeights[model.contentID],
+                                                                   heights: model.heights)
+                                      : self.notch.size
+            let rect = NSRect(x: self.notch.midX - size.width / 2, y: self.notch.maxY - size.height,
+                              width: size.width, height: size.height)
+            return rect.contains(NSEvent.mouseLocation)
+        }
+        panel.onArrow = { [weak model] offset in model?.selectTab(offset: offset) }
+        panel.onOtherKey = { [weak self] in self?.setKeyboardFocus(false) }
+        // First launch from Applications (or from a new place there, like Isla.app becoming Dynamic Notch.app):
+        // open at login by default, so the login item points to this copy. Turning it off in the menu sticks.
+        // Not when opened straight from the DMG: that copy is gone once it's ejected.
+        let path = Bundle.main.bundlePath
+        if Bundle.main.bundleIdentifier != nil, path.hasPrefix("/Applications/"),
+           UserDefaults.standard.string(forKey: "loginItemPath") != path {
+            UserDefaults.standard.set(path, forKey: "loginItemPath")
+            if !UserDefaults.standard.bool(forKey: "loginItemOff") { try? SMAppService.mainApp.register() }
+        }
+        model.onNotchExtraChange = { [weak self] in self?.place(keepState: true) }
+        layout()
+        NotificationCenter.default.addObserver(self, selector: #selector(layout),
+                                               name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        // Full screen comes and goes with a space change (native full screen) or with the app in front
+        // (games that just cover the screen). Checked then, never polled.
+        let workspace = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification] {
+            workspace.addObserver(self, selector: #selector(watchFullScreen), name: name, object: nil)
+        }
+    }
+
+    private var hiddenForFullScreen = false { didSet { model.hiddenForFullScreen = hiddenForFullScreen } }
+    private var fullScreenTask: Task<Void, Never>?
+
+    /// Checks now and again shortly after (apps and games size their windows after activating). While
+    /// hidden it keeps checking every few seconds, so leaving full screen inside the same app is caught too;
+    /// with the island visible nothing runs.
+    @objc private func watchFullScreen() {
+        fullScreenTask?.cancel()
+        fullScreenTask = Task { [weak self] in
+            for delay in [0.0, 1, 3] {
+                try? await Task.sleep(for: .seconds(delay))
+                guard !Task.isCancelled, let self else { return }
+                self.checkFullScreen()
+            }
+            while let self, self.hiddenForFullScreen, !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(3))
+                self.checkFullScreen()
+            }
+        }
+    }
+
+    /// Hides the island while the app in front fills the notch's screen, and brings it back after.
+    @objc private func checkFullScreen() {
+        guard let screen = panel.screen ?? NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }),
+              let display = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID,
+              let front = NSWorkspace.shared.frontmostApplication else { return }
+        let info = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID)
+            as? [[String: Any]] ?? []
+        let windows = info.compactMap { window -> FullScreen.Window? in
+            guard let pid = window[kCGWindowOwnerPID as String] as? Int32,
+                  let owner = window[kCGWindowOwnerName as String] as? String,
+                  let layer = window[kCGWindowLayer as String] as? Int,
+                  let bounds = (window[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) })
+            else { return nil }
+            return FullScreen.Window(pid: pid, owner: owner, layer: layer, bounds: bounds)
+        }
+        let hide = FullScreen.covers(windows, frontPID: front.processIdentifier, screen: CGDisplayBounds(display))
+        guard hide != hiddenForFullScreen else { return }
+        hiddenForFullScreen = hide
+        if hide {
+            model.resetHover()
+            setKeyboardFocus(false)
+            panel.orderOut(nil)
+        } else {
+            panel.orderFrontRegardless()
+        }
+        if hide { watchFullScreen() } // keep an eye out for the way back
+    }
+
+    /// Puts the island over the notch of the built-in screen, or at the top of the main screen if none has a notch.
+    @objc private func layout() { place(keepState: false) }
+
+    /// `keepState`: a tweak from Ajustes while you're in it: keep the island open under the cursor.
+    private func place(keepState: Bool) {
+        guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main else { return }
+        let island = NotchGeometry.notchRect(screenFrame: screen.frame, topInset: screen.safeAreaInsets.top,
+                                             leftWidth: screen.auxiliaryTopLeftArea?.width,
+                                             rightWidth: screen.auxiliaryTopRightArea?.width)
+            .map { NotchGeometry.adjusted($0, extraHeight: model.notchExtra) }
+            ?? NotchGeometry.fallbackRect(screenFrame: screen.frame)
+        notch = island
+        let size = IslandView.panelSize(for: island.size)
+        panel.setFrame(NotchGeometry.panelFrame(around: island, size: size, screenFrame: screen.frame), display: true)
+        if keepState, let host = panel.contentView as? FirstClickHostingView<IslandView> {
+            host.rootView = IslandView(model: model, notch: island.size)
+            return
+        }
+        model.resetHover()
+        panel.contentView = FirstClickHostingView(rootView: IslandView(model: model, notch: island.size))
+        if !hiddenForFullScreen { panel.orderFrontRegardless() }
+        watchFullScreen() // a resolution change often comes with a game going full screen
+    }
+
+    /// Takes the keyboard only while the island is open under the cursor; never on its own (alerts, timers).
+    /// An invisible 1-pt window holds the keyboard, so handing it back (ordering that window out) never
+    /// touches the island's window: reordering the island ended its animations and could leave it unresponsive.
+    /// Notas: the island's own window takes the keyboard (a non-activating panel: the app you were in stays
+    /// in front). Done, the 1-pt window takes it for a moment and orders out, which hands it back.
+    /// While the island is open under the cursor, its own window holds the keyboard (← / → switch tabs,
+    /// any other key hands it back; in a note you type). Being the key window the whole time also keeps
+    /// glass looking the same in every tab: macOS draws glass differently in key and other windows.
+    private func setKeyboardFocus(_ open: Bool) {
+        if open {
+            panel.makeKey()
+        } else if panel.isKeyWindow {
+            panel.handingBack = true // or AppKit may pick the island again as the next key window
+            defer { panel.handingBack = false }
+            // Handing it back: the 1-pt window takes it for a moment, and ordering that out returns it
+            // to the app you were using (the island's own window can't be ordered out).
+            keys.setFrameOrigin(NSPoint(x: panel.frame.midX, y: panel.frame.maxY - 1))
+            keys.orderFrontRegardless()
+            keys.makeKey()
+            keys.orderOut(nil)
+        }
+    }
+}
+
+/// Transparent, borderless window above the menu bar. Clicks on its transparent parts pass through.
+final class IslandPanel: NSPanel {
+    init() {
+        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3) // above the menu bar
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+    }
+
+    /// Only while open (read from the model, not from view events that can arrive late).
+    var allowsKey: () -> Bool = { false }
+    override var canBecomeKey: Bool { !handingBack && allowsKey() }
+    var handingBack = false
+
+    var onArrow: ((Int) -> Void)?
+    /// A key that isn't for the island means you meant to type elsewhere: give the keyboard back.
+    var onOtherKey: (() -> Void)?
+
+    override func sendEvent(_ event: NSEvent) {
+        // Opened without the cursor (a peek), the island isn't key yet: a click on the note's text makes it
+        // key first, so that same click puts the cursor there.
+        if event.type == .leftMouseDown, !isKeyWindow, allowsKey(),
+           contentView?.hitTest(event.locationInWindow) is NSTextView { makeKey() }
+        // Typing in a note: every key goes to it.
+        guard event.type == .keyDown || event.type == .flagsChanged, !(firstResponder is NSTextView) else {
+            return super.sendEvent(event)
+        }
+        let bare = event.modifierFlags.intersection([.command, .option, .shift, .control]).isEmpty
+        if event.type == .keyDown, bare, event.keyCode == 123 || event.keyCode == 124 {
+            onArrow?(event.keyCode == 123 ? -1 : 1) // ← / →
+        } else if event.type == .keyDown || !bare {
+            // shortcut: that one keystroke is dropped (forwarding it needs Accessibility permission),
+            // but nothing after it is, and shortcuts like ⌘Q never reach Isla's own menu.
+            onOtherKey?()
+        }
+    }
+
+    /// Shortcuts are matched before `sendEvent`. In a note, ⌘H / ⌘Q / ⌘W / ⌘M would hide or quit the island
+    /// (no Dock icon to bring it back): stopped. Outside a note, a shortcut was meant for your app.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard firstResponder is NSTextView else {
+            let bare = event.modifierFlags.intersection([.command, .option, .shift, .control]).isEmpty
+            if bare, event.keyCode == 123 || event.keyCode == 124 { return false } // ← / →: on to sendEvent
+            onOtherKey?(); return true
+        }
+        if event.modifierFlags.contains(.command), let key = event.charactersIgnoringModifiers?.lowercased(),
+           ["h", "q", "w", "m"].contains(key) { return true }
+        return super.performKeyEquivalent(with: event)
+    }
+}
+
+/// Invisible, click-through 1-pt window, ordered in and out to hand the keyboard back to your app.
+final class KeyPanel: NSPanel {
+    init() {
+        super.init(contentRect: NSRect(x: 0, y: 0, width: 1, height: 1), styleMask: [.borderless, .nonactivatingPanel],
+                   backing: .buffered, defer: true)
+        isOpaque = false
+        backgroundColor = .clear
+        alphaValue = 0
+        ignoresMouseEvents = true
+        hasShadow = false
+        level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+    }
+
+    override var canBecomeKey: Bool { true }
+
+    /// Only key for an instant, while handing the keyboard back: nothing typed then is for Isla.
+    override func sendEvent(_ event: NSEvent) {
+        guard event.type == .keyDown || event.type == .keyUp || event.type == .flagsChanged else {
+            return super.sendEvent(event)
+        }
+    }
+}
+
+/// The panel is rarely key, so buttons must react to the very first click.
+final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}

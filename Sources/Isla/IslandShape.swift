@@ -1,0 +1,40 @@
+import SwiftUI
+
+/// The island's outline. Corner radii are derived from the *current* (animated) height, so the shape is
+/// round at every frame of the spring instead of only once the radius animation catches up.
+/// Grown out of the notch it also gets small concave "ears" at the top, like the MacBook's notch.
+struct IslandShape: Shape {
+    /// Height of the collapsed island (the notch). At this height the outline matches the notch exactly.
+    let baseHeight: CGFloat
+    /// Leaves out the top edge (along the screen's edge): for drawing the outline.
+    var open = false
+
+    static let maxEar: CGFloat = 8
+
+    static func ear(height: CGFloat, base: CGFloat) -> CGFloat {
+        min(maxEar, max(0, (height - base) * 0.12))
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let grown = max(0, rect.height - baseHeight)
+        let ear = Self.ear(height: rect.height, base: baseHeight)
+        let bottom = min(10 + grown * 0.35, 34, (rect.width - 2 * ear) / 2, rect.height / 2)
+        let left = rect.minX + ear, right = rect.maxX - ear
+
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        p.addQuadCurve(to: CGPoint(x: left, y: rect.minY + ear), control: CGPoint(x: left, y: rect.minY))
+        p.addLine(to: CGPoint(x: left, y: rect.maxY - bottom))
+        p.addCurve(to: CGPoint(x: left + bottom, y: rect.maxY),
+                   control1: CGPoint(x: left, y: rect.maxY - bottom * 0.45),
+                   control2: CGPoint(x: left + bottom * 0.45, y: rect.maxY))
+        p.addLine(to: CGPoint(x: right - bottom, y: rect.maxY))
+        p.addCurve(to: CGPoint(x: right, y: rect.maxY - bottom),
+                   control1: CGPoint(x: right - bottom * 0.45, y: rect.maxY),
+                   control2: CGPoint(x: right, y: rect.maxY - bottom * 0.45))
+        p.addLine(to: CGPoint(x: right, y: rect.minY + ear))
+        p.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY), control: CGPoint(x: right, y: rect.minY))
+        if !open { p.closeSubpath() }
+        return p
+    }
+}

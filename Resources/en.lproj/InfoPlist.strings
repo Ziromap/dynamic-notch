@@ -1,0 +1,6 @@
+/* Permission prompts in English (the Info.plist holds the Spanish ones). */
+"NSAppleEventsUsageDescription" = "Dynamic Notch shows the artwork of what's playing, controls Music and Spotify, reads the files you select in Finder to keep them on the Shelf or send them with AirDrop, and saves your quick notes to Notes.";
+"NSAudioCaptureUsageDescription" = "Dynamic Notch measures the sound your Mac plays to move the visualizer to the beat. Nothing is recorded or saved.";
+"NSCalendarsFullAccessUsageDescription" = "Dynamic Notch shows your next event and reminds you 5 minutes before it starts.";
+"NSCameraUsageDescription" = "Dynamic Notch shows your camera in the Mirror tab so you can see yourself. Nothing is recorded or saved.";
+"NSRemindersFullAccessUsageDescription" = "Dynamic Notch shows today's reminders and lets you mark them as done.";
