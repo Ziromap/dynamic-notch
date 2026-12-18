@@ -106,9 +106,14 @@ struct IslandView: View {
                                   startPoint: .top, endPoint: .bottom))
             // Only while open (kept mounted when closed, it cost ~3% CPU recomposing behind the notch).
             // It arrives under still-opaque black that eases off, so its colour never pops in mid-opening.
-            .background {
+            // The glass keeps one size, the whole panel (past the tallest island and its bounce), and the
+            // island's clip reveals it: resized along, the system glass trailed the spring and drew a second
+            // edge inside the outline. Fixed, a tab of another height doesn't resize it either.
+            .background(alignment: .top) {
                 if #available(macOS 26, *), let backdrop, model.expanded {
-                    Backdrop(theme: backdrop, shape: shape)
+                    let panel = Self.panelSize(for: notch)
+                    Backdrop(theme: backdrop)
+                        .frame(width: panel.width, height: panel.height)
                         .transition(.opacity.animation(.easeOut(duration: 0.25)))
                 }
             }
@@ -132,13 +137,18 @@ struct IslandView: View {
         // On a dark menu bar a black island disappears: a faint edge shows where it is, like iOS in dark
         // mode, tinted with the cover while music plays. Drawn on the inner side, so it never spills out.
         .overlay {
-            IslandShape(baseHeight: notch.height, open: true)
-                .stroke(outline, lineWidth: 2)
+            // The colour is a plain fill cut out by the stroke: its ease can't reach the stroke's path, which
+            // follows the island's own spring. (An .animation(value:) on the stroke took over its size when
+            // opening flips `glass`, so the outline grew on a different curve than the fill.)
+            outline
+                .animation(.easeInOut(duration: 0.35), value: outline)
+                .padding(-4) // a step ahead of the stroke, even if a colour change lands mid-resize
+                .mask { IslandShape(baseHeight: notch.height, open: true).stroke(lineWidth: 2) }
                 .clipShape(shape)
                 // Open glass always gets the edge, like iOS, whatever the menu bar behind it.
+                // No ease of its own: it appears and goes with the island's spring, so it rides the bounce
+                // (a 0.35 s fade had it show up only once the overshoot was over).
                 .opacity(showsOutline || glass ? 1 : 0)
-                .animation(.easeInOut(duration: 0.35), value: showsOutline || glass)
-                .animation(.easeInOut(duration: 0.35), value: outline)
                 .allowsHitTesting(false)
         }
         .contentShape(shape)
@@ -406,11 +416,9 @@ private final class DroppedURLs: @unchecked Sendable {
 @available(macOS 26, *)
 private struct Backdrop: View {
     let theme: IslandTheme
-    let shape: IslandShape
 
     var body: some View {
         SystemGlass(clear: theme == .glass)
-            .clipShape(shape)
             .allowsHitTesting(false)
     }
 }
@@ -430,3 +438,4 @@ private struct SystemGlass: NSViewRepresentable {
         view.style = clear ? .clear : .regular
     }
 }
+

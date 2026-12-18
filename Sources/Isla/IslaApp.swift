@@ -8,16 +8,34 @@ struct IslaApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
-        MenuBarExtra("Dynamic Notch", systemImage: "capsule.fill") {
+        MenuBarExtra {
             Button(tr("Ajustes…", "Settings…")) { delegate.showSettings() }
                 .keyboardShortcut(",")
             LoginItemToggle()
             Divider()
             Button(tr("Salir de Dynamic Notch", "Quit Dynamic Notch")) { NSApp.terminate(nil) }
                 .keyboardShortcut("q")
+        } label: {
+            Image(nsImage: menuBarIcon).accessibilityLabel("Dynamic Notch")
         }
     }
 }
+
+/// The app icon reduced to a menu bar glyph: a screen with the island hanging from its top edge.
+/// A template image, so macOS tints it for light, dark and Liquid Glass menu bars.
+private let menuBarIcon: NSImage = {
+    let image = NSImage(size: NSSize(width: 16, height: 16), flipped: true) { _ in // square, like the app icon
+        NSColor.black.set()
+        let screen = NSBezierPath(roundedRect: NSRect(x: 0.75, y: 0.75, width: 14.5, height: 14.5), xRadius: 4.5, yRadius: 4.5)
+        screen.lineWidth = 1.5
+        screen.stroke()
+        NSBezierPath(roundedRect: NSRect(x: 4.5, y: 0, width: 7, height: 4.5), xRadius: 2, yRadius: 2).fill()
+        NSRect(x: 4.5, y: 0, width: 7, height: 2).fill() // flat top, flush with the edge
+        return true
+    }
+    image.isTemplate = true
+    return image
+}()
 
 /// "Abrir al iniciar sesión": macOS's own login items (System Settings › General › Login Items).
 /// Only for the packaged app: a bare `swift run` binary has nothing for macOS to launch.

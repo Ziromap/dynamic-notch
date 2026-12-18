@@ -15,6 +15,17 @@ cp Resources/Info.plist "$APP/Contents/Info.plist"
 mkdir -p "$APP/Contents/Resources"
 cp -R Resources/en.lproj Resources/es.lproj "$APP/Contents/Resources/" # permission prompts per language
 cp Resources/limpieza-mac.sh "$APP/Contents/Resources/limpieza-mac.sh" # the cleaner Sistema runs
+cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns" # drawn by scripts/make-icon.swift
+# Liquid Glass icon (light, dark, tinted, clear) from Assets.car on macOS 26; macOS 15 takes a flat render of it
+# from the same file. Optional: without a working actool (no Xcode 26) the app keeps AppIcon.icns everywhere.
+ICONS=$(mktemp -d)
+if xcrun actool Resources/AppIcon.icon --compile "$ICONS" --platform macosx --minimum-deployment-target 15.0 \
+     --app-icon AppIcon --output-partial-info-plist "$ICONS/partial.plist" >"$ICONS/log" 2>&1 && [[ -f "$ICONS/Assets.car" ]]; then
+  cp "$ICONS/Assets.car" "$APP/Contents/Resources/Assets.car"
+else
+  echo "Aviso: sin Assets.car (actool no disponible o falló); se usa solo AppIcon.icns." >&2
+fi
+rm -rf "$ICONS"
 # macOS remembers permissions (calendar, camera…) per signer. With your Apple Development certificate the
 # signer is the same on every rebuild, so it asks only once; an ad-hoc signature ("-") changes with every
 # build and makes it ask again. The DMG is always ad-hoc: a development certificate means nothing on other
