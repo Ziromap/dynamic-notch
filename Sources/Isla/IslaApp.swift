@@ -107,13 +107,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 while true { try? await Task.sleep(for: .seconds(2)); model.expanded.toggle() }
             }
         }
+        if let seconds = env["ISLA_TOUR"].flatMap(Double.init) { // README: every tab in turn (never Espejo: camera)
+            Task { [model] in
+                while true {
+                    try? await Task.sleep(for: .seconds(seconds))
+                    let tabs = model.rowSides.left + model.rowSides.right
+                    let row = tabs.filter { $0 != .mirror }
+                    let next = row.firstIndex(of: model.tab).map { row[($0 + 1) % row.count] } ?? row[0]
+                    model.alert = nil // the demo meeting's alert would cover every tab
+                    model.expanded = true
+                    model.select(next)
+                }
+            }
+        }
         let pods = DeviceBattery(id: "demo", name: "AirPods Pro", kind: "Headphones", left: 100, right: 95, caseLevel: 56)
-        switch env["ISLA_DEMO"] {
-        case "airpods": model.handle(.deviceConnected(pods))
-        case "charging": model.handle(.chargerConnected(percent: 97))
-        case "battery": model.power.demo()
-        case "low": model.handle(.deviceLow(pods, percent: 15))
-        default: break
+        let demoDelay = env["ISLA_DEMO_DELAY"].flatMap(Double.init) ?? 0 // README: time to start recording first
+        DispatchQueue.main.asyncAfter(deadline: .now() + demoDelay) { [model] in
+            switch env["ISLA_DEMO"] {
+            case "airpods": model.handle(.deviceConnected(pods))
+            case "charging": model.handle(.chargerConnected(percent: 97))
+            case "battery": model.power.demo()
+            case "low": model.handle(.deviceLow(pods, percent: 15))
+            default: break
+            }
         }
         model.onHoverExpandedChange = { [weak self] open in self?.setKeyboardFocus(open) }
         panel.allowsKey = { [weak model] in

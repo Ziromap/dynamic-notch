@@ -1,8 +1,39 @@
-# Dynamic Notch
+<p align="center">
+  <img src="docs/icono.png" width="128" height="128" alt="Icono de Dynamic Notch">
+</p>
 
-La isla dinámica del iPhone, en el notch de tu Mac. Una app de barra de menú (sin icono en el Dock) que se funde con el notch y se abre con una animación al pasar el cursor.
+<h1 align="center">Dynamic Notch</h1>
 
-*English below.*
+<p align="center">
+  La isla dinámica del iPhone, en el notch de tu Mac.<br>
+  <a href="../../releases/latest"><b>Descargar la última versión</b></a> · <a href="#english">English</a>
+</p>
+
+<p align="center">
+  <img src="docs/hero.gif" width="680" alt="La isla se abre y se cierra sobre el notch mostrando la música que suena">
+</p>
+
+Una app de barra de menú (sin icono en el Dock) que se funde con el notch y se abre con una animación al pasar el cursor.
+
+## En acción
+
+**Todas las pestañas:** notas rápidas, música, reloj, calendario y recordatorios, cronómetro, temporizador, portapapeles, estante de archivos y baterías.
+
+<p align="center"><img src="docs/tour.gif" width="680" alt="Recorrido por las pestañas de la isla abierta"></p>
+
+**Actividades en vivo y avisos:** con la isla cerrada, la música, el cronómetro y el temporizador siguen a la vista junto al notch. También avisa cuando conectas los AirPods, cuando enchufas el cargador y cuando a un dispositivo le queda poca batería.
+
+<p align="center"><img src="docs/actividades.gif" width="680" alt="Actividades junto al notch y avisos de AirPods, carga y batería baja"></p>
+
+**Arrastra archivos al notch:** guárdalos en el estante para usarlos luego o envíalos por AirDrop.
+
+<p align="center"><img src="docs/soltar.gif" width="680" alt="Zonas para soltar archivos: Estante y AirDrop"></p>
+
+**Tres temas:** Clásico, Desenfoque y Cristal.
+
+<p align="center"><img src="docs/temas.gif" width="680" alt="La isla con los temas Clásico, Desenfoque y Cristal"></p>
+
+*Las animaciones usan datos de demostración.*
 
 ## Qué hace
 
@@ -18,7 +49,7 @@ La isla dinámica del iPhone, en el notch de tu Mac. Una app de barra de menú (
 2. Ábrelo y arrastra **Dynamic Notch** a la carpeta **Aplicaciones**.
 3. Abre la app desde Aplicaciones. La primera vez, macOS dirá que no puede verificarla, porque no está notarizada por Apple. Ve a **Ajustes del Sistema › Privacidad y seguridad**, baja hasta el mensaje sobre Dynamic Notch y pulsa **Abrir de todos modos**. Solo hace falta una vez.
 
-La app se abre sola al iniciar sesión; puedes desactivarlo desde su menú en la barra de menú (icono de cápsula), donde también está **Salir**.
+La app se abre sola al iniciar sesión; puedes desactivarlo desde su menú en la barra de menú (un cuadrado con la isla arriba, como el icono de la app), donde también está **Salir**.
 
 **Requisitos:** macOS 15 o posterior, en un Mac con notch. Los temas Desenfoque y Cristal necesitan macOS 26.
 
@@ -52,7 +83,11 @@ scripts/qa.sh               # QA completo: termina en APROBADO o RECHAZADO
 
 ---
 
+<a id="english"></a>
+
 ## English
+
+The animations above show every tab, the live activities and alerts, dropping files on the notch and the three themes (with demo data).
 
 The iPhone's Dynamic Island, on your Mac's notch. A menu bar app (no Dock icon) that blends into the notch and opens with an animation when you hover over it.
 

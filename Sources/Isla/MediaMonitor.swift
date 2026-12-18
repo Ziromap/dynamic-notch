@@ -114,7 +114,7 @@ final class MediaMonitor {
     /// Asks for Automation (the system prompt, once) so artwork and controls work. Called when you open
     /// the Música tab: a moment you chose, with the music in front of you.
     func requestAccess() {
-        guard let player = nowPlaying?.player else { return }
+        guard !isDemo, let player = nowPlaying?.player else { return } // the demo never talks to a real player
         Task {
             let status = await Self.permission(for: player, ask: true)
             needsPermission = status == OSStatus(errAEEventNotPermitted)
