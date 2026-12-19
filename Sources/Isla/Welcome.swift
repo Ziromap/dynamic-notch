@@ -14,8 +14,8 @@ struct WelcomeView: View {
             Grid(horizontalSpacing: 8, verticalSpacing: 8) {
                 GridRow {
                     model.openOnClick
-                        ? tile("cursorarrow.click.2", .blue, tr("Haz clic", "Click"), tr("en el notch para abrirla", "the notch to open it"))
-                        : tile("cursorarrow.rays", .blue, tr("Pasa el cursor", "Hover"), tr("por el notch para abrirla", "over the notch to open it"))
+                        ? tile("cursorarrow.click.2", .blue, tr("Haz clic", "Click"), tr("en el notch para abrirlo", "the notch to open it"))
+                        : tile("cursorarrow.rays", .blue, tr("Pasa el cursor", "Hover"), tr("por el notch para abrirlo", "over the notch to open it"))
                     tile("tray.and.arrow.down.fill", .orange, tr("Arrastra archivos", "Drag files"), tr("al Estante o a AirDrop", "to the Shelf or AirDrop"))
                 }
                 GridRow {

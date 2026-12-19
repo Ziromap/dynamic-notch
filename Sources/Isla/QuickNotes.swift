@@ -101,8 +101,8 @@ struct QuickNotesWidget: View {
 
     private var statusText: String {
         switch model.notes.status {
-        case .idle: tr("Se guarda sola mientras escribes; nada se pierde al cerrar la isla.",
-                       "Kept as you type; nothing is lost when the island closes.")
+        case .idle: tr("Se guarda sola mientras escribes; nada se pierde al cerrar Dynamic Notch.",
+                       "Kept as you type; nothing is lost when Dynamic Notch closes.")
         case .saving: tr("Guardando…", "Saving…")
         case .saved: tr("Guardada en Notas", "Saved to Notes")
         case .denied: tr("Permite a Dynamic Notch usar Notas en Ajustes del Sistema › Privacidad y seguridad › Automatización.",

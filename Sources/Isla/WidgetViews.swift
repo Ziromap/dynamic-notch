@@ -187,7 +187,7 @@ struct ActivityBubble: View {
         .buttonStyle(PressScale())
         .help(label)
         .accessibilityLabel(label)
-        .accessibilityHint(tr("Abre la isla en esta actividad", "Opens the island on this activity"))
+        .accessibilityHint(tr("Abre Dynamic Notch en esta actividad", "Opens Dynamic Notch on this activity"))
     }
 
     private var label: String {

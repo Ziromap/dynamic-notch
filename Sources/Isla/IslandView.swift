@@ -162,7 +162,7 @@ struct IslandView: View {
         // Only while closed: open, every click belongs to what's inside.
         .gesture(TapGesture().onEnded { model.click() }, including: model.expanded ? .subviews : .all)
         .accessibilityAddTraits(model.expanded ? [] : .isButton)
-        .accessibilityAction(named: tr("Abrir la isla", "Open the island")) { model.click() }
+        .accessibilityAction(named: tr("Abrir Dynamic Notch", "Open Dynamic Notch")) { model.click() }
         // A second activity: its own small circle to the right, like the iPhone's split island.
         .overlay(alignment: .topTrailing) {
             let extras = CompactActivity.extras(model)

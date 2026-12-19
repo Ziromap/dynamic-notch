@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/en/hero.gif" width="680" alt="The island opens and closes over the notch, showing the song that's playing">
+  <img src="docs/en/hero.gif" width="680" alt="Dynamic Notch opens and closes over the notch, showing the song that's playing">
 </p>
 
 A menu bar app (no Dock icon) that blends into the notch and opens with an animation when you click it (or, if you prefer, just by hovering).
@@ -19,9 +19,9 @@ A menu bar app (no Dock icon) that blends into the notch and opens with an anima
 
 **Every tab:** quick notes, music, clock, calendar and reminders, stopwatch, timer, clipboard, file shelf and batteries.
 
-<p align="center"><img src="docs/en/tour.gif" width="680" alt="A tour of the tabs with the island open"></p>
+<p align="center"><img src="docs/en/tour.gif" width="680" alt="A tour of the tabs with Dynamic Notch open"></p>
 
-**Live activities and alerts:** with the island closed, music, the stopwatch and the timer stay in view beside the notch. It also lets you know when you connect your AirPods, plug in the charger, or a device is running low.
+**Live activities and alerts:** with Dynamic Notch closed, music, the stopwatch and the timer stay in view beside the notch. It also lets you know when you connect your AirPods, plug in the charger, or a device is running low.
 
 <p align="center"><img src="docs/en/activities.gif" width="680" alt="Activities beside the notch and the AirPods, charging and low battery alerts"></p>
 
@@ -31,7 +31,7 @@ A menu bar app (no Dock icon) that blends into the notch and opens with an anima
 
 **Three themes:** Classic, Blur and Glass.
 
-<p align="center"><img src="docs/en/themes.gif" width="680" alt="The island in the Classic, Blur and Glass themes"></p>
+<p align="center"><img src="docs/en/themes.gif" width="680" alt="Dynamic Notch in the Classic, Blur and Glass themes"></p>
 
 *The animations use demo data.*
 
@@ -49,7 +49,7 @@ A menu bar app (no Dock icon) that blends into the notch and opens with an anima
 2. Open it and drag **Dynamic Notch** onto the **Applications** folder.
 3. Open the app from Applications. The first time, macOS says it can't verify it, because it isn't notarized by Apple. Go to **System Settings › Privacy & Security**, scroll down to the message about Dynamic Notch and click **Open Anyway**. You only do this once.
 
-The app opens by itself when you log in; you can turn that off from its menu in the menu bar (a square with the island at the top, like the app icon), where **Quit** is too.
+The app opens by itself when you log in; you can turn that off from its menu in the menu bar (a square with a shape at the top, like the app icon), where **Quit** is too.
 
 **Requires** macOS 15 or later, on a Mac with a notch. The Blur and Glass themes need macOS 26.
 

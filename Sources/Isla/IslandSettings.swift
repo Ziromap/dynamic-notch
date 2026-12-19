@@ -85,7 +85,7 @@ struct SettingsWidget: View {
         option(tr("Cambiar de pestaña al pasar el cursor", "Switch tabs on hover"), isOn: Binding { model.hoverTabs } set: { model.hoverTabs = $0 })
         option(tr("Mostrar el portapapeles al copiar o cortar", "Show the clipboard when you copy or cut"),
                isOn: Binding { model.showClipboardOnCopy } set: { model.showClipboardOnCopy = $0 })
-        option(tr("Mostrar los archivos del Estante con la isla cerrada", "Show Shelf files when the island is closed"),
+        option(tr("Mostrar los archivos del Estante con Dynamic Notch cerrado", "Show Shelf files when Dynamic Notch is closed"),
                isOn: Binding { model.shelfBadge } set: { model.shelfBadge = $0 })
         option(tr("Mostrar los segundos en el reloj", "Show seconds on the clock"), isOn: Binding { model.clockSeconds } set: { model.clockSeconds = $0 })
 
@@ -138,8 +138,8 @@ struct SettingsWidget: View {
     @ViewBuilder private var appearance: some View {
         header(tr("Tema", "Theme"))
         ThemePicker(model: model)
-        note(tr("Al abrirse, la isla es Liquid Glass bajo un degradado negro. Desenfoque: cristal esmerilado, que sigue tu ajuste de Ajustes del Sistema › Apariencia. Cristal: siempre transparente (no depende de ese ajuste). Cerrada sigue negra; con Reducir transparencia, siempre negra. Requiere macOS 26.",
-                "When open, the island is Liquid Glass under a black gradient. Blur: frosted glass that follows System Settings › Appearance. Glass: always see-through (whatever that setting). Closed, it stays black; with Reduce Transparency, always black. Needs macOS 26."))
+        note(tr("Al abrirse, Dynamic Notch es Liquid Glass bajo un degradado negro. Desenfoque: cristal esmerilado, que sigue tu ajuste de Ajustes del Sistema › Apariencia. Cristal: siempre transparente (no depende de ese ajuste). Cerrado sigue negro; con Reducir transparencia, siempre negro. Requiere macOS 26.",
+                "When open, Dynamic Notch is Liquid Glass under a black gradient. Blur: frosted glass that follows System Settings › Appearance. Glass: always see-through (whatever that setting). Closed, it stays black; with Reduce Transparency, always black. Needs macOS 26."))
 
         SectionDivider()
         header(tr("Altura", "Height"))
@@ -155,8 +155,8 @@ struct SettingsWidget: View {
         SectionDivider()
         header("Notch")
         NotchCalibration(model: model)
-        note(tr("Si el notch se ve más alto o más bajo que la isla cerrada, ajústalo aquí. Se nota mejor con música sonando, a los lados del notch.",
-                "If the notch looks taller or shorter than the closed island, adjust it here. It’s easiest to see with music playing, beside the notch."))
+        note(tr("Si el notch se ve más alto o más bajo que Dynamic Notch cerrado, ajústalo aquí. Se nota mejor con música sonando, a los lados del notch.",
+                "If the notch looks taller or shorter than Dynamic Notch when closed, adjust it here. It’s easiest to see with music playing, beside the notch."))
     }
 
     @ViewBuilder private var tabs: some View {
@@ -170,8 +170,8 @@ struct SettingsWidget: View {
         note(tr("Tus datos se quedan en tu Mac: Dynamic Notch no tiene cuentas, anuncios ni estadísticas, y solo envía algo cuando tú lo pides (AirDrop, Notas). Solo se conecta a internet para la portada de la canción que suena en Spotify y, si lo dejas activado, para buscar versiones nuevas.",
                 "Your data stays on your Mac: Dynamic Notch has no accounts, ads or analytics, and only sends something when you ask (AirDrop, Notes). It only goes online for the artwork of the song playing in Spotify and, if you leave it on, to look for new versions."))
         option(tr("Buscar versiones nuevas", "Check for new versions"), isOn: Binding { model.updates.enabled } set: { model.updates.enabled = $0 })
-        note(tr("Al abrir la app y una vez al día pregunta a GitHub cuál es la última versión y te avisa en la isla. No envía tus datos ni instala nada.",
-                "When the app opens and once a day it asks GitHub for the latest version and tells you in the island. It doesn’t send your data or install anything."))
+        note(tr("Al abrir la app y una vez al día pregunta a GitHub cuál es la última versión y te avisa en Dynamic Notch. No envía tus datos ni instala nada.",
+                "When the app opens and once a day it asks GitHub for the latest version and tells you in Dynamic Notch. It doesn’t send your data or install anything."))
         option(tr("Visualizador con el sonido real", "Visualizer follows the actual sound"), isOn: Binding { model.realVisualizer } set: { model.realVisualizer = $0 })
         note(model.realVisualizer && model.visualizerDenied
              ? tr("Dynamic Notch no oye el sonido: permítelo en Ajustes del Sistema › Privacidad y seguridad › Grabación de audio del sistema, y vuelve a activar esta opción.",

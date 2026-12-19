@@ -6,9 +6,9 @@ Español primero; [English below](#english).
 
 - Ajustes por secciones: General, Apariencia, Pestañas, Privacidad y Acerca de.
 - Idioma de la app: español, inglés o el del Mac.
-- Aviso en la isla cuando hay una versión nueva (se puede desactivar).
+- Aviso en Dynamic Notch cuando hay una versión nueva (se puede desactivar).
 - Bienvenida la primera vez que se abre.
-- La isla se abre con un clic, con respuesta háptica, y crece un 10 % al pasar el cursor. Se puede volver a abrir solo con el cursor.
+- Dynamic Notch se abre con un clic, con respuesta háptica, y crece un 10 % al pasar el cursor. Se puede volver a abrir solo con el cursor.
 - La pestaña Ajustes también se abre al pasar el cursor.
 - Acerca de, ordenado en grupos, con el ícono de la app, @Ziromap y el botón «Valora el proyecto en GitHub».
 - Respuesta háptica al crecer y al abrirse (se puede apagar).
@@ -20,7 +20,7 @@ Español primero; [English below](#english).
 ## 0.16
 
 - Icono nuevo.
-- La animación del tema Cristal va sincronizada con la isla.
+- La animación del tema Cristal va sincronizada con Dynamic Notch.
 
 ## 0.15
 
@@ -32,9 +32,9 @@ Español primero; [English below](#english).
 
 - Settings in sections: General, Appearance, Tabs, Privacy and About.
 - App language: Spanish, English or the Mac's.
-- The island tells you when there's a new version (can be turned off).
+- Dynamic Notch tells you when there's a new version (can be turned off).
 - A welcome the first time it opens.
-- The island opens with a click, with haptic feedback, and grows 10% on hover. You can switch back to opening on hover alone.
+- Dynamic Notch opens with a click, with haptic feedback, and grows 10% on hover. You can switch back to opening on hover alone.
 - The Settings tab also opens on hover.
 - About, grouped, with the app icon, @Ziromap and a "Star the project on GitHub" button.
 - Haptic feedback as it grows and opens (can be turned off).
@@ -46,7 +46,7 @@ Español primero; [English below](#english).
 ## 0.16
 
 - New icon.
-- The Glass theme animation is in sync with the island.
+- The Glass theme animation is in sync with Dynamic Notch.
 
 ## 0.15
 

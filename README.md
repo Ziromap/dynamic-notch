@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/hero.gif" width="680" alt="La isla se abre y se cierra sobre el notch mostrando la música que suena">
+  <img src="docs/hero.gif" width="680" alt="Dynamic Notch se abre y se cierra sobre el notch mostrando la música que suena">
 </p>
 
 Una app de barra de menú (sin icono en el Dock) que se funde con el notch y se abre con una animación al hacer clic (o, si lo prefieres, solo con pasar el cursor).
@@ -19,9 +19,9 @@ Una app de barra de menú (sin icono en el Dock) que se funde con el notch y se 
 
 **Todas las pestañas:** notas rápidas, música, reloj, calendario y recordatorios, cronómetro, temporizador, portapapeles, estante de archivos y baterías.
 
-<p align="center"><img src="docs/tour.gif" width="680" alt="Recorrido por las pestañas de la isla abierta"></p>
+<p align="center"><img src="docs/tour.gif" width="680" alt="Recorrido por las pestañas de Dynamic Notch abierto"></p>
 
-**Actividades en vivo y avisos:** con la isla cerrada, la música, el cronómetro y el temporizador siguen a la vista junto al notch. También avisa cuando conectas los AirPods, cuando enchufas el cargador y cuando a un dispositivo le queda poca batería.
+**Actividades en vivo y avisos:** con Dynamic Notch cerrado, la música, el cronómetro y el temporizador siguen a la vista junto al notch. También avisa cuando conectas los AirPods, cuando enchufas el cargador y cuando a un dispositivo le queda poca batería.
 
 <p align="center"><img src="docs/actividades.gif" width="680" alt="Actividades junto al notch y avisos de AirPods, carga y batería baja"></p>
 
@@ -31,7 +31,7 @@ Una app de barra de menú (sin icono en el Dock) que se funde con el notch y se 
 
 **Tres temas:** Clásico, Desenfoque y Cristal.
 
-<p align="center"><img src="docs/temas.gif" width="680" alt="La isla con los temas Clásico, Desenfoque y Cristal"></p>
+<p align="center"><img src="docs/temas.gif" width="680" alt="Dynamic Notch con los temas Clásico, Desenfoque y Cristal"></p>
 
 *Las animaciones usan datos de demostración.*
 
@@ -49,7 +49,7 @@ Una app de barra de menú (sin icono en el Dock) que se funde con el notch y se 
 2. Ábrelo y arrastra **Dynamic Notch** a la carpeta **Aplicaciones**.
 3. Abre la app desde Aplicaciones. La primera vez, macOS dirá que no puede verificarla, porque no está notarizada por Apple. Ve a **Ajustes del Sistema › Privacidad y seguridad**, baja hasta el mensaje sobre Dynamic Notch y pulsa **Abrir de todos modos**. Solo hace falta una vez.
 
-La app se abre sola al iniciar sesión; puedes desactivarlo desde su menú en la barra de menú (un cuadrado con la isla arriba, como el icono de la app), donde también está **Salir**.
+La app se abre sola al iniciar sesión; puedes desactivarlo desde su menú en la barra de menú (un cuadrado con una forma arriba, como el icono de la app), donde también está **Salir**.
 
 **Requisitos:** macOS 15 o posterior, en un Mac con notch. Los temas Desenfoque y Cristal necesitan macOS 26.
 
