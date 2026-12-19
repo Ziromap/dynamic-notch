@@ -59,6 +59,7 @@ public struct DeviceBattery: Equatable, Sendable, Identifiable {
         if n.contains("airpods max") { return "airpods.max" }
         if n.contains("airpods pro") { return "airpods.pro" }
         if n.contains("airpods") { return "airpods.gen3" }
+        if n.contains("trackpad") || kind == "Trackpad" { return "rectangle.and.hand.point.up.left.fill" }
         if n.contains("beats") { return isEarbuds ? "beats.studiobuds" : "beats.headphones" }
         switch kind {
         case "Headphones", "Headset": return isEarbuds ? "airpods.gen3" : "headphones"

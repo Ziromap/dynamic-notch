@@ -105,3 +105,9 @@ import Testing
     let pods = AccessoryPower.apply(sources, to: [DeviceBattery(id: "a", name: "AirPods de Ana", kind: "Headphones")])[0]
     #expect(pods.main == nil && pods.charging)
 }
+
+@Test func devicesPickTheirSymbol() {
+    #expect(DeviceBattery(id: "a", name: "Magic Trackpad").symbol == "rectangle.and.hand.point.up.left.fill")
+    #expect(DeviceBattery(id: "b", name: "Mi ratón", kind: "Mouse").symbol == "magicmouse.fill")
+    #expect(DeviceBattery(id: "c", name: "AirPods Max").symbol == "airpods.max")
+}

@@ -14,7 +14,7 @@ final class Storage {
     private(set) var free: Int64?
     private(set) var total: Int64?
     /// Items you unticked: left alone when you clean.
-    private(set) var excluded: Set<String> = []
+    private(set) var excluded: Set<String> = ["instaladores"] // your own files: only when you tick them
     @ObservationIgnored private var scannedAt: Date?
     @ObservationIgnored private var weeklyTask: Task<Void, Never>?
     /// Set by the island: cleaning finished, it may close now.
@@ -222,8 +222,8 @@ struct StorageSection: View {
     private var confirm: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(tr("¿Borrar \(Storage.format(storage.selectedBytes))?", "Delete \(Storage.format(storage.selectedBytes))?")).font(.system(size: 14, weight: .semibold))
-            Text(tr("\(storage.selected.count) \(storage.selected.count == 1 ? "elemento" : "elementos") · se vuelven a crear solos. No toca documentos, fotos, juegos ni iCloud.",
-                     "\(storage.selected.count) \(storage.selected.count == 1 ? "item" : "items") · rebuilt automatically. Documents, photos, games and iCloud aren’t touched."))
+            Text(tr("\(storage.selected.count) \(storage.selected.count == 1 ? "elemento" : "elementos") · las cachés se vuelven a crear solas; instaladores y perfiles viejos de Figma van a la Papelera. No toca documentos, fotos, juegos ni iCloud.",
+                     "\(storage.selected.count) \(storage.selected.count == 1 ? "item" : "items") · caches are rebuilt automatically; installers and old Figma profiles go to the Trash. Documents, photos, games and iCloud aren’t touched."))
                 .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.55))
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {

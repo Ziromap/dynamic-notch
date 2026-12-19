@@ -291,6 +291,11 @@ private struct ExpandedContent: View {
                         switch model.tab {
                         case .clipboard: ClipboardTools(model: model)
                         case .shelf: ShelfTools(shelf: model.shelf)
+                        case .music where model.media.nowPlaying != nil:
+                            ToolButton(icon: model.coverFlow ? "music.note" : "square.stack.fill",
+                                       label: model.coverFlow ? tr("Reproductor clásico", "Classic player") : tr("Ver carátulas", "Show covers")) {
+                                withAnimation(.spring(response: 0.4, dampingFraction: 1)) { model.coverFlow.toggle() }
+                            }
                         default: EmptyView()
                         }
                     }
@@ -317,7 +322,7 @@ private struct ExpandedContent: View {
                     case .settings: SettingsWidget(model: model)
                     case .mirror: MirrorWidget(model: model)
                     case .calendar: CalendarWidget(calendar: model.calendar)
-                    case .music: MusicWidget(media: model.media, volume: model.volume)
+                    case .music: MusicWidget(media: model.media, volume: model.volume, coverFlow: model.coverFlow)
                     case .stopwatch: StopwatchWidget(model: model)
                     case .timer: TimerWidget(model: model)
                     case .clipboard: ClipboardWidget(model: model)

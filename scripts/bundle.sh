@@ -34,7 +34,8 @@ rm -rf "$ICONS"
 # Macs and would put your name and team in the download.
 IDENTITY=$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Apple Development|Developer ID Application/ {print $2; exit}' || true)
 [[ "${1:-}" == --dmg ]] && IDENTITY=-
-codesign --force --sign "${IDENTITY:--}" "$APP"
+# Hardened runtime with only the permissions it uses: no other program can inject code and borrow them.
+codesign --force --options runtime --entitlements Resources/DynamicNotch.entitlements --sign "${IDENTITY:--}" "$APP"
 echo "Listo: $APP"
 case "${1:-}" in
   --open) open "$APP" ;;

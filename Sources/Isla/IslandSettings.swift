@@ -22,8 +22,8 @@ enum SettingsSection: String, CaseIterable {
 enum AppLinks {
     static let repo = URL(string: "https://github.com/Ziromap/dynamic-notch")!
     // Each document is in Spanish, then English: the English reader lands on their half.
-    static let privacy = URL(string: "https://github.com/Ziromap/dynamic-notch/blob/main/PRIVACY.md" + tr("", "#privacy-policy"))!
-    static let terms = URL(string: "https://github.com/Ziromap/dynamic-notch/blob/main/TERMS.md" + tr("", "#terms-of-use"))!
+    static let privacy = URL(string: "https://github.com/Ziromap/dynamic-notch/blob/main/PRIVACY.md" + tr("#politica-de-privacidad", ""))!
+    static let terms = URL(string: "https://github.com/Ziromap/dynamic-notch/blob/main/TERMS.md" + tr("#terminos-de-uso", ""))!
     static let license = URL(string: "https://github.com/Ziromap/dynamic-notch/blob/main/LICENSE")!
     static let issues = URL(string: "https://github.com/Ziromap/dynamic-notch/issues")!
     static let author = URL(string: "https://github.com/Ziromap")!
@@ -35,7 +35,7 @@ enum AppLinks {
 struct SettingsWidget: View {
     let model: IslandModel
     // QA: ISLA_SECTION=appearance… opens Ajustes on that section, for screenshots.
-    @State private var section = ProcessInfo.processInfo.environment["ISLA_SECTION"].flatMap(SettingsSection.init(rawValue:)) ?? .general
+    @State private var section = QA.env["ISLA_SECTION"].flatMap(SettingsSection.init(rawValue:)) ?? .general
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -51,7 +51,7 @@ struct SettingsWidget: View {
         .environment(\.colorScheme, .dark)
         .task {
             // QA: ISLA_SECTION_CYCLE=privacy,about alternates sections every 1.5 s, to record the switch.
-            let cycle = (ProcessInfo.processInfo.environment["ISLA_SECTION_CYCLE"] ?? "").split(separator: ",")
+            let cycle = (QA.env["ISLA_SECTION_CYCLE"] ?? "").split(separator: ",")
                 .compactMap { SettingsSection(rawValue: String($0)) }
             guard cycle.count > 1 else { return }
             for i in 0... {
@@ -116,6 +116,7 @@ struct SettingsWidget: View {
             model.globalShortcuts = true
             model.finderCut = false
             model.clockSeconds = false
+            model.coverFlow = false
             model.theme = .classic
             model.shelfBadge = true
             model.realVisualizer = false
@@ -132,7 +133,7 @@ struct SettingsWidget: View {
         model.tabOrder == IslandTab.rowTabs && model.hiddenTabs == IslandModel.defaultHidden
             && model.rightTabs == IslandModel.defaultRightTabs
             && model.heights == .standard && model.hoverTabs && model.openOnClick && model.haptics && model.showClipboardOnCopy && model.globalShortcuts
-            && !model.finderCut && !model.clockSeconds && model.theme == .classic && model.shelfBadge && !model.realVisualizer
+            && !model.finderCut && !model.clockSeconds && !model.coverFlow && model.theme == .classic && model.shelfBadge && !model.realVisualizer
     }
 
     @ViewBuilder private var appearance: some View {
@@ -140,6 +141,15 @@ struct SettingsWidget: View {
         ThemePicker(model: model)
         note(tr("Al abrirse, Dynamic Notch es Liquid Glass bajo un degradado negro. Desenfoque: cristal esmerilado, que sigue tu ajuste de Ajustes del Sistema › Apariencia. Cristal: siempre transparente (no depende de ese ajuste). Cerrado sigue negro; con Reducir transparencia, siempre negro. Requiere macOS 26.",
                 "When open, Dynamic Notch is Liquid Glass under a black gradient. Blur: frosted glass that follows System Settings › Appearance. Glass: always see-through (whatever that setting). Closed, it stays black; with Reduce Transparency, always black. Needs macOS 26."))
+
+        SectionDivider()
+        header(tr("Reproductor", "Player"))
+        HStack(spacing: 6) {
+            pickerChoice(tr("Clásico", "Classic"), on: !model.coverFlow) { model.coverFlow = false }
+            pickerChoice(tr("Carátulas", "Covers"), on: model.coverFlow) { model.coverFlow = true }
+        }
+        note(tr("Carátulas recorre los álbumes de la lista que suena: desliza con dos dedos o haz clic en una para verla, y clic en la del centro para reproducirla. También se cambia con el botón de la pestaña Música.",
+                "Covers browses the albums of the playlist that’s playing: swipe with two fingers or click one to bring it in, and click the one in the middle to play it. You can also switch with the button on the Music tab."))
 
         SectionDivider()
         header(tr("Altura", "Height"))
@@ -506,15 +516,16 @@ private struct ThemePicker: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            choice(tr("Clásico", "Classic"), .classic)
-            choice(tr("Desenfoque", "Blur"), .blur)
-            choice(tr("Cristal", "Glass"), .glass)
+            pickerChoice(tr("Clásico", "Classic"), on: model.theme == .classic) { model.theme = .classic }
+            pickerChoice(tr("Desenfoque", "Blur"), on: model.theme == .blur) { model.theme = .blur }
+            pickerChoice(tr("Cristal", "Glass"), on: model.theme == .glass) { model.theme = .glass }
         }
     }
+}
 
-    private func choice(_ title: String, _ theme: IslandTheme) -> some View {
-        let on = model.theme == theme
-        return Button { model.theme = theme } label: {
+/// One option of a segmented row (theme, player style): white when chosen.
+private func pickerChoice(_ title: String, on: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             Text(title)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(on ? .black : .white.opacity(0.85))
@@ -523,7 +534,6 @@ private struct ThemePicker: View {
         }
         .buttonStyle(PressScale())
         .accessibilityAddTraits(on ? .isSelected : [])
-    }
 }
 
 /// Fine-tunes the closed island's height to the real notch, half a point at a time.

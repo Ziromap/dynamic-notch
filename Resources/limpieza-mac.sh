@@ -5,6 +5,7 @@
 #   limpieza-mac.sh clean <id>... -> borra los elementos indicados (o "all")
 #   limpieza-mac.sh free          -> bytes libres en el disco
 # Nunca toca documentos, fotos, juegos, iCloud ni nada que pida contraseña.
+# Instaladores y perfiles viejos de Figma van a la Papelera; el resto son cachés que se regeneran.
 
 set -u
 H="${HOME:?}"
@@ -95,6 +96,8 @@ scan() {
     n=$(paths_for "$id" | grep -c . )
     running=0; app_running "$id" && running=1
     if [ "$id" = "simuladores" ]; then
+      # Without Xcode, xcrun would pop up the "install developer tools" dialog: skip it.
+      xcode-select -p >/dev/null 2>&1 || continue
       n=$(xcrun simctl list devices unavailable 2>/dev/null | grep -c "(unavailable")
       [ "$n" -gt 0 ] || continue
       echo "$id|$(label_for "$id")|0|$n simuladores|$running"
@@ -112,12 +115,22 @@ clean_one() {
     echo "OMITIDO: $(label_for "$id") — cierra la app primero"; log "omitido $id (app abierta)"; return 0
   fi
   if [ "$id" = "simuladores" ]; then
+    xcode-select -p >/dev/null 2>&1 || return 0
     xcrun simctl delete unavailable 2>/dev/null && echo "OK: $(label_for "$id")"; log "limpiado simuladores"; return 0
   fi
   freed=$(size_of "$id")
   paths_for "$id" | while IFS= read -r p; do
     # Protección: solo rutas dentro de tu carpeta de usuario y nunca la carpeta misma
-    case "$p" in "$H"/?*) rm -rf "${p:?}" ;; *) log "ruta rechazada: $p" ;; esac
+    # Your own files (installers, old Figma profiles) go to the Trash, never straight to deletion.
+    case "$p" in
+      "$H"/?*)
+        if [ "$id" = "instaladores" ] || [[ "$p" =~ /DesktopProfile/v[0-9]+$ ]]; then
+          /usr/bin/trash "$p" >/dev/null 2>&1 || log "no se pudo mover a la Papelera: $p"
+        else
+          rm -rf "${p:?}"
+        fi ;;
+      *) log "ruta rechazada: $p" ;;
+    esac
   done
   if [ "$id" = "npm" ]; then mkdir -p "$H/.npm/_cacache"; fi
   log "limpiado $id ($freed bytes)"

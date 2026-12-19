@@ -28,7 +28,7 @@ final class UpdateChecker {
         guard enabled else { available = nil; return }
         // QA: ISLA_UPDATE=0.99 pretends that version is out, without asking GitHub.
         // With ISLA_SECTION (a screenshot of Ajustes) it only fills in Acerca de, without the alert.
-        let env = ProcessInfo.processInfo.environment
+        let env = QA.env
         if let demo = env["ISLA_UPDATE"] {
             available = demo
             guard env["ISLA_SECTION"] == nil else { return }

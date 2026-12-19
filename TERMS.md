@@ -1,6 +1,177 @@
+<a id="terms-of-use"></a>
+
+# Dynamic Notch Terms of Use
+
+**Effective:** December 18, 2026 · **Last updated:** December 18, 2026 · [Versión en español](#terminos-de-uso)
+
+These terms are an agreement between you and the author of Dynamic Notch. Please read them carefully, especially sections 7, 10 and 11, which explain the risks of some features and the limits of the author's liability.
+
+## Contents
+
+1. [Acceptance](#terms-1)
+2. [Definitions](#terms-2)
+3. [Who may use the app](#terms-3)
+4. [License and open source](#terms-4)
+5. [Price, accounts and support](#terms-5)
+6. [Acceptable use](#terms-6)
+7. [Features that change your files](#terms-7)
+8. [Third-party services](#terms-8)
+9. [Intellectual property and trademarks](#terms-9)
+10. [No warranty](#terms-10)
+11. [Limitation of liability](#terms-11)
+12. [Indemnity](#terms-12)
+13. [Ending use](#terms-13)
+14. [Your consumer rights](#terms-14)
+15. [General terms](#terms-15)
+16. [Changes to these terms](#terms-16)
+17. [Language](#terms-17)
+18. [Contact](#terms-18)
+
+<a id="terms-1"></a>
+
+## 1. Acceptance
+
+By downloading, installing or using Dynamic Notch you accept these terms. The [privacy policy](PRIVACY.md#privacy-policy), which explains how the app handles your information, also applies. If you don't agree, don't use the app.
+
+<a id="terms-2"></a>
+
+## 2. Definitions
+
+- **"App":** Dynamic Notch for macOS, in any of its versions, and its official downloads.
+- **"Author", "we":** Jarov Dávila, who makes and maintains the app.
+- **"You", "user":** the person who downloads or uses the app.
+- **"Code":** the app's source code published in the [repository](https://github.com/Ziromap/dynamic-notch).
+- **"Third-party services":** apps and services from other companies the app works with, such as Music, Spotify, Calendar, Reminders, Notes, AirDrop or iCloud.
+
+<a id="terms-3"></a>
+
+## 3. Who may use the app
+
+You may use the app if you're old enough to enter into a contract in your country, or you have permission from a parent or guardian. The app requires macOS 15 or later; some features require macOS 26.
+
+<a id="terms-4"></a>
+
+## 4. License and open source
+
+The app and its code are published under the [MIT License](LICENSE): you may use, copy, modify and redistribute them, free of charge and worldwide, as long as you keep the copyright notice and the license text. If anything in these terms conflicts with the MIT License, the MIT License prevails.
+
+The MIT License doesn't cover the Dynamic Notch name or its icon: see section 9.
+
+<a id="terms-5"></a>
+
+## 5. Price, accounts and support
+
+The app is free, needs no account, and has no purchases or subscriptions. The author isn't obliged to provide support, fixes or updates, though they may do so whenever they choose. The author may change, pause or stop maintaining the app or any of its features at any time.
+
+<a id="terms-6"></a>
+
+## 6. Acceptable use
+
+When using the app you agree to:
+
+- Follow the law and the terms of the third-party services it works with.
+- Not use Mirror or any other feature to record, watch or photograph anyone without their consent. The app doesn't record, but you're responsible for how you use it.
+- Not use the app to harm other people's computers, networks or data.
+- Not distribute copies of the app with malicious code or presented as official.
+
+<a id="terms-7"></a>
+
+## 7. Features that change your files
+
+Some features act on your files or data. They always show you what they'll do, or act only when you ask, but the result is your responsibility:
+
+- **The cleanup in the System tab** deletes caches that apps rebuild, and also things that don't come back on their own: Xcode simulators that are no longer usable (with their data), iPhone and iPad support files not connected for over 90 days, old Figma versions, and .dmg and .pkg installers in Downloads older than 30 days. It always shows you the list by category and asks first. You can untick a whole category, not single files: to keep an installer, move it out of Downloads before cleaning.
+- **Cut files with ⌘X** moves files in Finder. Check the destination folder.
+- **The Shelf** only keeps the location of your files. If you move or delete them in Finder, they disappear from the Shelf.
+- **Marking a reminder done** changes it in the Reminders app.
+
+Back up what matters to you, for example with Time Machine, before using these features.
+
+<a id="terms-8"></a>
+
+## 8. Third-party services
+
+The app shows information from third-party services and lets you interact with them. Those services belong to other companies, are governed by their own terms, and may change or stop working without notice. The author doesn't control those services and isn't responsible for their content, their availability, or what they do with your data.
+
+<a id="terms-9"></a>
+
+## 9. Intellectual property and trademarks
+
+The author keeps the copyright to the app and the code, which are licensed as section 4 describes. The Dynamic Notch name and icon identify the official version and are reserved: they aren't licensed under MIT. If you distribute a modified version, use a different name and icon, and don't present it as made or endorsed by the author. You may say it's based on Dynamic Notch.
+
+Dynamic Notch is not affiliated with or endorsed by Apple Inc. or Spotify. Mac, macOS, iPhone, AirPods, AirDrop, iCloud, Dynamic Island and Liquid Glass are trademarks of Apple Inc. Spotify is a trademark of Spotify AB. They're mentioned only to describe what the app works with.
+
+<a id="terms-10"></a>
+
+## 10. No warranty
+
+TO THE EXTENT PERMITTED BY LAW, THE APP IS PROVIDED **"AS IS" AND "AS AVAILABLE"**, WITHOUT WARRANTIES OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. The author doesn't guarantee that the app will run without interruptions or errors, that it's compatible with your computer or future versions of macOS, or that its results (for example, the space freed) are exact.
+
+The app isn't notarized by Apple, which is why macOS blocks it the first time you open it: to open it, go to **System Settings › Privacy & Security** and click **Open Anyway**. Only download it from the official [Releases](https://github.com/Ziromap/dynamic-notch/releases) page; the author isn't responsible for copies obtained elsewhere.
+
+<a id="terms-11"></a>
+
+## 11. Limitation of liability
+
+TO THE EXTENT PERMITTED BY LAW:
+
+- The author isn't liable for indirect, incidental, special or consequential damages, or for loss of data, files, profits or time, arising from using or being unable to use the app, even if advised of that possibility.
+- Because the app is free, the author's total liability for any claim related to the app won't exceed what you paid for it, which is zero.
+
+These limits don't apply to liability that the law doesn't allow to be excluded or limited, such as liability for willful misconduct or gross negligence, or for harm to life or health.
+
+<a id="terms-12"></a>
+
+## 12. Indemnity
+
+To the extent permitted by law, you agree to hold the author harmless from third-party claims arising from your use of the app in breach of these terms or the law, for example recording someone without their consent.
+
+<a id="terms-13"></a>
+
+## 13. Ending use
+
+You can stop using the app whenever you want: delete it and, if you like, delete its data as the [privacy policy](PRIVACY.md#privacy-10) explains. Sections 4 and 8 to 18 remain in force after you stop using it.
+
+<a id="terms-14"></a>
+
+## 14. Your consumer rights
+
+These terms don't choose a governing law or courts: those determined by the applicable rules apply. Nothing here limits the rights your country's consumer protection or data protection laws give you and that can't be waived. If any part of these terms conflicts with those laws, the laws prevail.
+
+<a id="terms-15"></a>
+
+## 15. General terms
+
+- **Severability:** if a court finds any part of these terms invalid, the rest stays in force, and that part applies to the fullest extent the law allows.
+- **No waiver:** the author not enforcing a clause at some point doesn't mean they waive it.
+- **Entire agreement:** these terms, the privacy policy and the MIT License are the entire agreement between you and the author about the app.
+- **Assignment:** you may not transfer these terms to someone else. The author may transfer them if someone else takes over the app.
+
+<a id="terms-16"></a>
+
+## 16. Changes to these terms
+
+The author may update these terms. The version in force is always the one in this file, with its date. If the change is significant, it will also be mentioned in the app's release notes. If you keep using the app after a change, you accept the new terms; if you don't agree, stop using it.
+
+<a id="terms-17"></a>
+
+## 17. Language
+
+These terms are in Spanish and English. If the two versions differ, the Spanish version prevails.
+
+<a id="terms-18"></a>
+
+## 18. Contact
+
+For questions, problems or legal notices, open an issue on [GitHub Issues](https://github.com/Ziromap/dynamic-notch/issues). Don't include personal data in the issue, because it is public.
+
+---
+
+<a id="terminos-de-uso"></a>
+
 # Términos de uso de Dynamic Notch
 
-**Vigentes desde:** 18 de diciembre de 2026 · **Última actualización:** 18 de diciembre de 2026 · [English below](#terms-of-use)
+**Vigentes desde:** 18 de diciembre de 2026 · **Última actualización:** 18 de diciembre de 2026 · [English above](#terms-of-use)
 
 Estos términos son un acuerdo entre tú y el autor de Dynamic Notch. Léelos con atención: en particular las secciones 7, 10 y 11, que explican los riesgos de algunas funciones y los límites de la responsabilidad del autor.
 
@@ -164,170 +335,3 @@ Estos términos están en español y en inglés. Si las dos versiones no coincid
 Para dudas, problemas o avisos legales, abre un tema en [Issues de GitHub](https://github.com/Ziromap/dynamic-notch/issues). No incluyas datos personales en el tema, porque es público.
 
 ---
-
-<a id="terms-of-use"></a>
-
-# Dynamic Notch Terms of Use
-
-**Effective:** December 18, 2026 · **Last updated:** December 18, 2026
-
-These terms are an agreement between you and the author of Dynamic Notch. Please read them carefully, especially sections 7, 10 and 11, which explain the risks of some features and the limits of the author's liability.
-
-## Contents
-
-1. [Acceptance](#terms-1)
-2. [Definitions](#terms-2)
-3. [Who may use the app](#terms-3)
-4. [License and open source](#terms-4)
-5. [Price, accounts and support](#terms-5)
-6. [Acceptable use](#terms-6)
-7. [Features that change your files](#terms-7)
-8. [Third-party services](#terms-8)
-9. [Intellectual property and trademarks](#terms-9)
-10. [No warranty](#terms-10)
-11. [Limitation of liability](#terms-11)
-12. [Indemnity](#terms-12)
-13. [Ending use](#terms-13)
-14. [Your consumer rights](#terms-14)
-15. [General terms](#terms-15)
-16. [Changes to these terms](#terms-16)
-17. [Language](#terms-17)
-18. [Contact](#terms-18)
-
-<a id="terms-1"></a>
-
-## 1. Acceptance
-
-By downloading, installing or using Dynamic Notch you accept these terms. The [privacy policy](PRIVACY.md#privacy-policy), which explains how the app handles your information, also applies. If you don't agree, don't use the app.
-
-<a id="terms-2"></a>
-
-## 2. Definitions
-
-- **"App":** Dynamic Notch for macOS, in any of its versions, and its official downloads.
-- **"Author", "we":** Jarov Dávila, who makes and maintains the app.
-- **"You", "user":** the person who downloads or uses the app.
-- **"Code":** the app's source code published in the [repository](https://github.com/Ziromap/dynamic-notch).
-- **"Third-party services":** apps and services from other companies the app works with, such as Music, Spotify, Calendar, Reminders, Notes, AirDrop or iCloud.
-
-<a id="terms-3"></a>
-
-## 3. Who may use the app
-
-You may use the app if you're old enough to enter into a contract in your country, or you have permission from a parent or guardian. The app requires macOS 15 or later; some features require macOS 26.
-
-<a id="terms-4"></a>
-
-## 4. License and open source
-
-The app and its code are published under the [MIT License](LICENSE): you may use, copy, modify and redistribute them, free of charge and worldwide, as long as you keep the copyright notice and the license text. If anything in these terms conflicts with the MIT License, the MIT License prevails.
-
-The MIT License doesn't cover the Dynamic Notch name or its icon: see section 9.
-
-<a id="terms-5"></a>
-
-## 5. Price, accounts and support
-
-The app is free, needs no account, and has no purchases or subscriptions. The author isn't obliged to provide support, fixes or updates, though they may do so whenever they choose. The author may change, pause or stop maintaining the app or any of its features at any time.
-
-<a id="terms-6"></a>
-
-## 6. Acceptable use
-
-When using the app you agree to:
-
-- Follow the law and the terms of the third-party services it works with.
-- Not use Mirror or any other feature to record, watch or photograph anyone without their consent. The app doesn't record, but you're responsible for how you use it.
-- Not use the app to harm other people's computers, networks or data.
-- Not distribute copies of the app with malicious code or presented as official.
-
-<a id="terms-7"></a>
-
-## 7. Features that change your files
-
-Some features act on your files or data. They always show you what they'll do, or act only when you ask, but the result is your responsibility:
-
-- **The cleanup in the System tab** deletes caches that apps rebuild, and also things that don't come back on their own: Xcode simulators that are no longer usable (with their data), iPhone and iPad support files not connected for over 90 days, old Figma versions, and .dmg and .pkg installers in Downloads older than 30 days. It always shows you the list by category and asks first. You can untick a whole category, not single files: to keep an installer, move it out of Downloads before cleaning.
-- **Cut files with ⌘X** moves files in Finder. Check the destination folder.
-- **The Shelf** only keeps the location of your files. If you move or delete them in Finder, they disappear from the Shelf.
-- **Marking a reminder done** changes it in the Reminders app.
-
-Back up what matters to you, for example with Time Machine, before using these features.
-
-<a id="terms-8"></a>
-
-## 8. Third-party services
-
-The app shows information from third-party services and lets you interact with them. Those services belong to other companies, are governed by their own terms, and may change or stop working without notice. The author doesn't control those services and isn't responsible for their content, their availability, or what they do with your data.
-
-<a id="terms-9"></a>
-
-## 9. Intellectual property and trademarks
-
-The author keeps the copyright to the app and the code, which are licensed as section 4 describes. The Dynamic Notch name and icon identify the official version and are reserved: they aren't licensed under MIT. If you distribute a modified version, use a different name and icon, and don't present it as made or endorsed by the author. You may say it's based on Dynamic Notch.
-
-Dynamic Notch is not affiliated with or endorsed by Apple Inc. or Spotify. Mac, macOS, iPhone, AirPods, AirDrop, iCloud, Dynamic Island and Liquid Glass are trademarks of Apple Inc. Spotify is a trademark of Spotify AB. They're mentioned only to describe what the app works with.
-
-<a id="terms-10"></a>
-
-## 10. No warranty
-
-TO THE EXTENT PERMITTED BY LAW, THE APP IS PROVIDED **"AS IS" AND "AS AVAILABLE"**, WITHOUT WARRANTIES OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. The author doesn't guarantee that the app will run without interruptions or errors, that it's compatible with your computer or future versions of macOS, or that its results (for example, the space freed) are exact.
-
-The app isn't notarized by Apple, which is why macOS blocks it the first time you open it: to open it, go to **System Settings › Privacy & Security** and click **Open Anyway**. Only download it from the official [Releases](https://github.com/Ziromap/dynamic-notch/releases) page; the author isn't responsible for copies obtained elsewhere.
-
-<a id="terms-11"></a>
-
-## 11. Limitation of liability
-
-TO THE EXTENT PERMITTED BY LAW:
-
-- The author isn't liable for indirect, incidental, special or consequential damages, or for loss of data, files, profits or time, arising from using or being unable to use the app, even if advised of that possibility.
-- Because the app is free, the author's total liability for any claim related to the app won't exceed what you paid for it, which is zero.
-
-These limits don't apply to liability that the law doesn't allow to be excluded or limited, such as liability for willful misconduct or gross negligence, or for harm to life or health.
-
-<a id="terms-12"></a>
-
-## 12. Indemnity
-
-To the extent permitted by law, you agree to hold the author harmless from third-party claims arising from your use of the app in breach of these terms or the law, for example recording someone without their consent.
-
-<a id="terms-13"></a>
-
-## 13. Ending use
-
-You can stop using the app whenever you want: delete it and, if you like, delete its data as the [privacy policy](PRIVACY.md#privacy-10) explains. Sections 4 and 8 to 18 remain in force after you stop using it.
-
-<a id="terms-14"></a>
-
-## 14. Your consumer rights
-
-These terms don't choose a governing law or courts: those determined by the applicable rules apply. Nothing here limits the rights your country's consumer protection or data protection laws give you and that can't be waived. If any part of these terms conflicts with those laws, the laws prevail.
-
-<a id="terms-15"></a>
-
-## 15. General terms
-
-- **Severability:** if a court finds any part of these terms invalid, the rest stays in force, and that part applies to the fullest extent the law allows.
-- **No waiver:** the author not enforcing a clause at some point doesn't mean they waive it.
-- **Entire agreement:** these terms, the privacy policy and the MIT License are the entire agreement between you and the author about the app.
-- **Assignment:** you may not transfer these terms to someone else. The author may transfer them if someone else takes over the app.
-
-<a id="terms-16"></a>
-
-## 16. Changes to these terms
-
-The author may update these terms. The version in force is always the one in this file, with its date. If the change is significant, it will also be mentioned in the app's release notes. If you keep using the app after a change, you accept the new terms; if you don't agree, stop using it.
-
-<a id="terms-17"></a>
-
-## 17. Language
-
-These terms are in Spanish and English. If the two versions differ, the Spanish version prevails.
-
-<a id="terms-18"></a>
-
-## 18. Contact
-
-For questions, problems or legal notices, open an issue on [GitHub Issues](https://github.com/Ziromap/dynamic-notch/issues). Don't include personal data in the issue, because it is public.

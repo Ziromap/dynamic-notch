@@ -211,6 +211,7 @@ final class IslandModel {
         else if visible, !rightTabs.contains(tab), rowSides.left.count >= 6 { rightTabs.insert(tab) }
         if visible { hiddenTabs.remove(tab) }
         else if visibleTabs.count > 1 { hiddenTabs.insert(tab) } // one tab always stays
+        if hiddenTabs.contains(.clipboard) { clipboard.clear() } // hidden clipboard: nothing kept, nothing recorded
         saveTabs()
     }
 
@@ -284,6 +285,8 @@ final class IslandModel {
     /// Shown in Ajustes when the meter never heard a sound (permission denied).
     private(set) var visualizerDenied = false
 
+    /// The Música tab shows the playlist's covers in a row (landscape album view) instead of the compact player.
+    var coverFlow = IslandModel.option("coverFlow", default: false) { didSet { save(coverFlow, "coverFlow") } }
     /// The Reloj tab shows seconds too.
     var clockSeconds = IslandModel.option("clockSeconds", default: false) { didSet { save(clockSeconds, "clockSeconds") } }
     /// How the open island looks: solid black, or translucent under a black gradient.
@@ -419,6 +422,8 @@ final class IslandModel {
     @ObservationIgnored private var hoverTask: Task<Void, Never>?
     @ObservationIgnored private var countdownTask: Task<Void, Never>?
     @ObservationIgnored private var alertTask: Task<Void, Never>?
+    /// QA hooks: drop the alert and its timer, which would otherwise close the island later.
+    func clearAlert() { alertTask?.cancel(); alert = nil }
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
     @ObservationIgnored private var copiedTask: Task<Void, Never>?
     @ObservationIgnored private var lastChangeCount = NSPasteboard.general.changeCount
@@ -714,6 +719,7 @@ final class IslandModel {
         let board = NSPasteboard.general
         guard board.changeCount != lastChangeCount else { return }
         lastChangeCount = board.changeCount
+        guard !hiddenTabs.contains(.clipboard) else { return } // tab hidden: nothing is recorded
         let types = board.types ?? []
         guard ClipboardHistory.shouldRecord(types: types.map(\.rawValue)) else { return }
 

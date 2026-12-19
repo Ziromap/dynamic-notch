@@ -14,6 +14,8 @@ final class MediaMonitor {
         didSet {
             if oldValue?.isPlaying != nowPlaying?.isPlaying { onPlayingChange?() }
             if oldValue?.player != nowPlaying?.player { // the other player's
+                // A Music row means nothing for Spotify; a moment of silence between songs (nil) keeps it.
+                if let old = oldValue?.player, let new = nowPlaying?.player, old != new { albums = []; covers = [:]; albumsSource = "" }
                 repeatMode = nil
                 shuffle = nil
                 if nowPlaying != nil { readModes() }
@@ -26,6 +28,14 @@ final class MediaMonitor {
     private(set) var tint: Color = .white
     /// The cover's colours from left to right, for the visualizer's gradient (empty: use `tint`).
     private(set) var palette: [Color] = []
+    /// Album view: the albums of the playlist that's playing (Music), or of what played this session (Spotify).
+    private(set) var albums: [CoverFlow.Album] = []
+    /// Their covers, by album key. In memory only, like the artwork: nothing is kept on disk.
+    private(set) var covers: [String: NSImage] = [:]
+    /// What `albums` was read for (playlist and window), so it is read again only when that changes.
+    @ObservationIgnored private var albumsSource = ""
+    @ObservationIgnored private var albumsTask: Task<Void, Never>?
+    @ObservationIgnored private var coversTask: Task<Void, Never>?
     /// Set when the user denied Automation for the current player.
     private(set) var needsPermission = false
 
@@ -71,6 +81,20 @@ final class MediaMonitor {
         isDemo = true
         nowPlaying = NowPlaying(player: .music, title: "Midnight City", artist: "M83", album: "Hurry Up, We're Dreaming",
                                 isPlaying: true, duration: 243, elapsed: 61)
+        // Album view: a believable playlist with drawn covers.
+        let demoAlbums = [("Night Drive", "Lumen"), ("Coral", "Tidepool"), ("Afterglow", "Saffron"),
+                          ("Hurry Up, We're Dreaming", "M83"), ("Ember", "Kiln"), ("Static Bloom", "Neon Parade"),
+                          ("Glass Garden", "Mira"), ("Solstice", "North Atlas")]
+        albums = CoverFlow.albums(demoAlbums.map { (album: $0.0, artist: $0.1) })
+        let palettes: [[NSColor]] = [[.systemIndigo, .systemTeal], [.systemOrange, .systemPink], [.systemYellow, .systemOrange],
+                                     [.systemPink, .systemPurple, .systemOrange], [.systemRed, .systemOrange],
+                                     [.systemPurple, .systemBlue], [.systemMint, .systemCyan], [.systemBlue, .white]]
+        for (album, colors) in zip(albums, palettes) {
+            covers[album.key] = NSImage(size: NSSize(width: 240, height: 240), flipped: false) { rect in
+                NSGradient(colors: colors)?.draw(in: rect, angle: 50)
+                return true
+            }
+        }
         tint = Color(red: 0.98, green: 0.45, blue: 0.62)
         palette = [Color(nsColor: .systemPink), Color(nsColor: .systemPurple), Color(nsColor: .systemOrange)]
         artwork = NSImage(size: NSSize(width: 120, height: 120), flipped: false) { rect in
@@ -143,10 +167,11 @@ final class MediaMonitor {
         }
     }
 
-    /// The position is an estimate between broadcasts: buffering, a sleep or a missed broadcast at a
-    /// track change leave it stuck at the end. Asks the player itself, at most every few seconds.
-    func resync() {
-        guard !isDemo, let asked = nowPlaying, Date().timeIntervalSince(lastResync) > 3 else { return }
+    /// The position is an estimate between broadcasts: buffering, a Bluetooth hiccup or a sleep make the
+    /// player's clock fall behind the wall clock, so a pause (AirPods out) would snap the bar back seconds.
+    /// Asks the player itself, at most once per `interval`.
+    func resync(after interval: TimeInterval = 3) {
+        guard !isDemo, let asked = nowPlaying, Date().timeIntervalSince(lastResync) > interval else { return }
         lastResync = Date()
         Task {
             guard await Self.permission(for: asked.player, ask: false) == noErr,
@@ -276,7 +301,9 @@ final class MediaMonitor {
                 data = await Self.run(.music, "get raw data of artwork 1 of current track") { $0.data }
             case .spotify:
                 if let url = await Self.run(.spotify, "get artwork url of current track", { $0.stringValue })
-                    .flatMap(URL.init(string:)), url.scheme == "https" {
+                    .flatMap(URL.init(string:)), url.scheme == "https",
+                   // Only Spotify's own image servers: a track can't send the app anywhere else.
+                   let host = url.host(), host.hasSuffix(".scdn.co") || host.hasSuffix(".spotifycdn.com") {
                     data = try? await Self.artworkSession.data(from: url).0
                 }
             }
@@ -287,6 +314,7 @@ final class MediaMonitor {
             tint = Color(nsColor: color)
             palette = colors.map { Color(nsColor: $0) }
             artworkKey = now.trackKey
+            if now.player == .spotify { rememberSpotifyAlbum(now) }
         }
     }
 
@@ -373,5 +401,118 @@ final class MediaMonitor {
         let color = NSColor(red: CGFloat(p[i]) / 255, green: CGFloat(p[i + 1]) / 255, blue: CGFloat(p[i + 2]) / 255, alpha: 1)
         return NSColor(hue: color.hueComponent, saturation: min(color.saturationComponent, 0.7),
                        brightness: max(color.brightnessComponent, 0.85), alpha: 1)
+    }
+}
+
+// MARK: Album view
+
+extension MediaMonitor {
+    /// Key of the album playing, as `albums` names it.
+    var currentAlbumKey: String? { nowPlaying.map { CoverFlow.key(album: $0.album, artist: $0.artist) } }
+
+    /// Reads the playlist's albums: once per playlist and all of it (up to 1,200 tracks around the one playing),
+    /// so the row stays put while songs change, shuffle included. Called while the album view is shown;
+    /// asks nothing, so no permission prompt appears.
+    func loadAlbums() {
+        guard !isDemo, nowPlaying?.player == .music else { return } // Spotify's row fills in as songs play
+        albumsTask?.cancel()
+        albumsTask = Task {
+            guard await Self.permission(for: .music, ask: false) == noErr,
+                  let head = await Self.run(.music, "{index of current track, count of tracks of current playlist, "
+                                                + "persistent ID of current playlist, (class of current playlist is library playlist) as text}",
+                                            { list -> [String]? in
+                                                guard list.numberOfItems == 4 else { return nil }
+                                                return (1...4).map { list.atIndex($0)?.stringValue ?? "" } }),
+                  !Task.isCancelled
+            else { return } // radio, a stream or a timeout: keep the row there is (or the single cover)
+            let index = Int(head[0]) ?? 0, playlist = head[2]
+            // The whole library, or a song from Up Next that isn't in the playlist: the row stays as it is.
+            guard index > 0, head[3] != "true", let count = Int(head[1]),
+                  let range = CoverFlow.window(current: index, count: count, radius: 600) else { return }
+            // Same playlist and the album is in the row: the row you're looking at never moves.
+            if albumsSource != playlist || !albums.contains(where: { $0.key == currentAlbumKey }) {
+                let tracks = "tracks \(range.lowerBound) thru \(range.upperBound) of current playlist"
+                guard let names = await Self.run(.music, "{album, artist} of \(tracks)", Self.columns), names.count == 2,
+                      !Task.isCancelled else { return }
+                let row = CoverFlow.albums(zip(names[0], names[1]).map { (album: $0, artist: $1) }, firstIndex: range.lowerBound)
+                if albumsSource != playlist { covers = [:] } // another playlist: two albums may share a title
+                albums = row
+                albumsSource = playlist // the view then loads the covers around the one you look at
+            }
+        }
+    }
+
+    /// Reads the covers near where you're looking (±8 albums, middle first), dropping far ones so memory stays
+    /// small. A new call (you scrolled on) cancels the previous one, so the AppleScript queue stays free.
+    func loadCovers(around centre: Int) {
+        guard !isDemo, nowPlaying?.player == .music, albums.indices.contains(centre) else { return }
+        coversTask?.cancel()
+        let source = albumsSource
+        coversTask = Task {
+            try? await Task.sleep(for: .milliseconds(150)) // still flicking: wait for the row to settle
+            // The row may have been replaced meanwhile (a shorter one): `centre` must still be in it.
+            guard !Task.isCancelled, albumsSource == source, albums.indices.contains(centre) else { return }
+            if covers.count > 60 {
+                let keep = Set(albums[max(0, centre - 30)...min(albums.count - 1, centre + 30)].map(\.key))
+                covers = covers.filter { keep.contains($0.key) }
+            }
+            let near = albums.indices.filter { abs($0 - centre) <= 8 }.sorted { abs($0 - centre) < abs($1 - centre) }.map { albums[$0] }
+            for album in near where covers[album.key] == nil {
+                guard !Task.isCancelled, albumsSource == source else { return }
+                let raw = await Self.run(.music, "get raw data of artwork 1 of track \(album.firstTrack) of current playlist", { $0.data })
+                if let data = raw,
+                   let image = await Task.detached(operation: { Self.thumbnail(data) }).value,
+                   !Task.isCancelled, albumsSource == source {
+                    covers[album.key] = NSImage(cgImage: image, size: .zero)
+                }
+            }
+        }
+    }
+
+    /// The album view closed: stop reading.
+    func stopAlbums() { albumsTask?.cancel(); coversTask?.cancel() }
+
+    /// Plays an album of the row from its first track, in the playlist (so what follows keeps playing). The track
+    /// is checked inside the same script, so a playlist that changed meanwhile never plays the wrong song.
+    /// shortcut: in a playlist longer than 1,200 tracks, an album that began before the window starts inside it.
+    func play(_ album: CoverFlow.Album) {
+        guard !isDemo, nowPlaying?.player == .music, album.firstTrack > 0 else { openPlayer(); return }
+        let track = "track \(album.firstTrack) of current playlist"
+        Task {
+            let status = await Self.permission(for: .music, ask: true)
+            needsPermission = status == OSStatus(errAEEventNotPermitted)
+            guard status == noErr else { return }
+            guard await Self.run(.music, "get album of \(track)", { $0.stringValue }) == album.title else {
+                albumsSource = ""; loadAlbums(); return // the playlist changed: read it again instead
+            }
+            _ = await Self.run(.music, "play \(track)") { _ in true }
+        }
+    }
+
+    /// Spotify can't list a playlist over AppleScript: the row is what played this session, newest last.
+    private func rememberSpotifyAlbum(_ now: NowPlaying) {
+        let key = CoverFlow.key(album: now.album, artist: now.artist)
+        if !albums.contains(where: { $0.key == key }) {
+            albums = Array((albums + [CoverFlow.Album(key: key, title: now.album, artist: now.artist, firstTrack: 0)]).suffix(20))
+            covers = covers.filter { key, _ in albums.contains { $0.key == key } }
+        }
+        covers[key] = artwork
+    }
+    /// `{album, artist} of tracks a thru b`: two lists of strings.
+    private nonisolated static func columns(_ list: NSAppleEventDescriptor) -> [[String]]? {
+        guard list.numberOfItems > 0 else { return nil }
+        return (1...list.numberOfItems).map { column in
+            guard let items = list.atIndex(column) else { return [] }
+            if items.numberOfItems == 0 { return items.stringValue.map { [$0] } ?? [] } // a one-track window
+            return (1...items.numberOfItems).map { items.atIndex($0)?.stringValue ?? "" }
+        }
+    }
+
+    private nonisolated static func thumbnail(_ data: Data) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceThumbnailMaxPixelSize: 200, // 96 pt at 2×
+        ] as CFDictionary)
     }
 }

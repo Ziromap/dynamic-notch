@@ -4,3 +4,4 @@ qa-out/
 build/
 .DS_Store
 *.dmg
+promo/

@@ -182,7 +182,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { model.menuClosed() }
         }
         // QA hooks: open the island in a given state for screenshots.
-        let env = ProcessInfo.processInfo.environment
+        let env = QA.env
         if env["ISLA_EXPANDED"] != nil { model.expanded = true }
         if let tab = env["ISLA_TAB"].flatMap(IslandTab.init(rawValue:)), model.visibleTabs.contains(tab) || tab == .settings {
             model.tab = tab
@@ -196,6 +196,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let saved = UserDefaults.standard.object(forKey: "theme")
             model.theme = theme
             UserDefaults.standard.set(saved, forKey: "theme") // the saved choice stays as it was
+        }
+        if env["ISLA_COVERS"] != nil { // QA: the album view, for this run only
+            let saved = UserDefaults.standard.object(forKey: "coverFlow")
+            model.coverFlow = true
+            UserDefaults.standard.set(saved, forKey: "coverFlow")
         }
         if env["ISLA_CLIPBOARD"] != nil { // QA: sample copies, without reading the real clipboard
             for text in [tr("Nota de la reunión", "Meeting notes"), "https://www.apple.com/macbook-air/",
@@ -217,20 +222,72 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model.showWelcome()
         }
         if env["ISLA_PEEK"] != nil { model.peeking = true } // QA: the closed island grown, as under the pointer
+        if let at = env["ISLA_CLICK"].flatMap(Double.init) { // promo video: grows under a pointer, then a click opens it
+            Task { [model] in
+                try? await Task.sleep(for: .seconds(0.3))
+                if model.alert != nil { model.clearAlert(); model.expanded = false } // the demo meeting's alert: start closed
+                try? await Task.sleep(for: .seconds(max(0, at - 0.3)))
+                model.clearAlert()
+                model.peeking = true
+                try? await Task.sleep(for: .seconds(0.8))
+                model.clearAlert()
+                // With ISLA_TAB it opens that tab, not the live activity's, and closes after ISLA_CLICK_HOLD seconds.
+                if let tab = env["ISLA_TAB"].flatMap(IslandTab.init(rawValue:)) {
+                    model.peek(tab, for: env["ISLA_CLICK_HOLD"].flatMap(Double.init) ?? 6)
+                } else { model.click() }
+                try? await Task.sleep(for: .seconds(1))
+                model.peeking = false // the pointer moves away, so the closed island is back to its size
+            }
+        }
         if env["ISLA_DROP"] != nil { model.drop = .airdrop } // QA: the drop zones, as while dragging
+        if let at = env["ISLA_COPIED"].flatMap(Double.init) { // promo video: "Copiado" on a card, clipboard untouched
+            Task { [model] in
+                try? await Task.sleep(for: .seconds(at))
+                model.justCopied = model.clipboard.items.dropFirst().first?.id
+                try? await Task.sleep(for: .seconds(1.6))
+                model.justCopied = nil
+            }
+        }
+        if let at = env["ISLA_DRAG"].flatMap(Double.init), let file = env["ISLA_DRAG_FILE"] { // promo video: a file dragged in
+            Task { [model] in
+                try? await Task.sleep(for: .seconds(at))
+                model.clearAlert()
+                model.dragEntered()
+                model.drop = .airdrop // over AirDrop first, then onto the shelf
+                try? await Task.sleep(for: .seconds(1.0))
+                model.drop = .shelf
+                try? await Task.sleep(for: .seconds(0.9))
+                model.drop = nil
+                model.shelf.add([URL(fileURLWithPath: file)])
+                model.select(.shelf)
+                guard let hold = env["ISLA_DRAG_HOLD"].flatMap(Double.init) else { return }
+                try? await Task.sleep(for: .seconds(hold))
+                model.expanded = false
+                try? await Task.sleep(for: .seconds(0.4)) // closed: off the shelf again, so a looped video ends as it began
+                model.shelf.remove(URL(fileURLWithPath: file).standardizedFileURL) // the shelf keeps standardized URLs
+            }
+        }
         if env["ISLA_CYCLE"] != nil { // QA: opens and closes every 2 s to check the animation
             Task { [model] in
                 while true { try? await Task.sleep(for: .seconds(2)); model.expanded.toggle() }
             }
         }
         if let seconds = env["ISLA_TOUR"].flatMap(Double.init) { // README: every tab in turn (never Espejo: camera)
+            // ISLA_TOUR_TABS: these tabs only, in this order; "shelf:2" stays two turns.
+            let order = env["ISLA_TOUR_TABS"]?.split(separator: ",").flatMap { item -> [IslandTab] in
+                let part = item.split(separator: ":")
+                guard let tab = IslandTab(rawValue: String(part[0])) else { return [] }
+                return Array(repeating: tab, count: part.count > 1 ? Int(part[1]) ?? 1 : 1)
+            }
             Task { [model] in
+                var step = -1
                 while true {
                     try? await Task.sleep(for: .seconds(seconds))
-                    let tabs = model.rowSides.left + model.rowSides.right
-                    let row = tabs.filter { $0 != .mirror }
-                    let next = row.firstIndex(of: model.tab).map { row[($0 + 1) % row.count] } ?? row[0]
-                    model.alert = nil // the demo meeting's alert would cover every tab
+                    let row = (model.rowSides.left + model.rowSides.right).filter { $0 != .mirror }
+                    let next: IslandTab
+                    if let order, !order.isEmpty { step = (step + 1) % order.count; next = order[step] }
+                    else { next = row.firstIndex(of: model.tab).map { row[($0 + 1) % row.count] } ?? row[0] }
+                    model.clearAlert() // the demo meeting's alert would cover every tab
                     model.expanded = true
                     model.select(next)
                 }
@@ -242,7 +299,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             switch env["ISLA_DEMO"] {
             case "airpods": model.handle(.deviceConnected(pods))
             case "charging": model.handle(.chargerConnected(percent: 97))
-            case "battery": model.power.demo()
+            case "battery":
+                // ISLA_CHARGE=seconds: starts unplugged, then the chargers go in (promo video).
+                guard let at = env["ISLA_CHARGE"].flatMap(Double.init) else { model.power.demo(); break }
+                model.power.demo(charging: false)
+                Task { [model] in
+                    try? await Task.sleep(for: .seconds(at))
+                    withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { model.power.demo(charging: true) }
+                }
             case "low": model.handle(.deviceLow(pods, percent: 15))
             default: break
             }
@@ -464,4 +528,10 @@ final class KeyPanel: NSPanel {
 /// The panel is rarely key, so buttons must react to the very first click.
 final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+/// QA hooks (ISLA_*) only work in the unbundled `swift run` binary: the shipped app ignores its environment,
+/// so nothing set from outside can open the island, add files to the Shelf or fake an update.
+enum QA {
+    static let env = Bundle.main.bundleIdentifier == nil ? ProcessInfo.processInfo.environment : [:]
 }

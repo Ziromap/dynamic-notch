@@ -17,14 +17,16 @@ final class PowerMonitor {
     /// QA hook (ISLA_DEMO=battery): fixed sample readings that real ones don't overwrite.
     @ObservationIgnored private var isDemo = false
 
-    func demo() {
+    /// QA hook: sample batteries; `charging: false` is the same scene before the chargers go in.
+    func demo(charging: Bool = true) {
         isDemo = true
-        power = PowerState(percent: 64, isCharging: true, onAC: true, minutesRemaining: 83, lowPower: true)
-        estimateEnd = .now + 83 * 60 + 12
+        let minutes = charging ? 83 : 312
+        power = PowerState(percent: 64, isCharging: charging, onAC: charging, minutesRemaining: minutes, lowPower: true)
+        estimateEnd = .now + Double(minutes * 60 + 12)
         var pods = DeviceBattery(id: "a", name: "AirPods Pro", kind: "Headphones", left: 87, right: 87, caseLevel: 40)
-        pods.charging = true
+        pods.charging = charging
         var other = DeviceBattery(id: "b", name: "AirPods", kind: "Headphones", left: 60, right: 45, caseLevel: 70)
-        other.caseCharging = true
+        other.caseCharging = charging
         devices = [pods, DeviceBattery(id: "m", name: "Magic Mouse", kind: "Mouse", main: 95)]
         recentDevices = [other]
     }

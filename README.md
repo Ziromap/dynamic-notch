@@ -1,98 +1,98 @@
 <p align="center">
-  <img src="docs/icono.png" width="128" height="128" alt="Icono de Dynamic Notch">
+  <img src="docs/icono.png" width="128" height="128" alt="Dynamic Notch icon">
 </p>
 
 <h1 align="center">Dynamic Notch</h1>
 
 <p align="center">
-  La isla dinámica del iPhone, en el notch de tu Mac.<br>
-  <a href="../../releases/latest"><b>Descargar la última versión</b></a> · <a href="README.en.md">English</a>
+  The iPhone's Dynamic Island, on your Mac's notch.<br>
+  <a href="../../releases/latest"><b>Download the latest version</b></a> · <a href="README.es.md">Español</a>
 </p>
 
 <p align="center">
-  <img src="docs/hero.gif" width="680" alt="Dynamic Notch se abre y se cierra sobre el notch mostrando la música que suena">
+  <img src="docs/en/hero.gif" width="680" alt="Dynamic Notch opens and closes over the notch, showing the song that's playing">
 </p>
 
-Una app de barra de menú (sin icono en el Dock) que se funde con el notch y se abre con una animación al hacer clic (o, si lo prefieres, solo con pasar el cursor).
+A menu bar app (no Dock icon) that blends into the notch and opens with an animation when you click it (or, if you prefer, just by hovering).
 
-## En acción
+## In action
 
-**Todas las pestañas:** notas rápidas, música, reloj, calendario y recordatorios, cronómetro, temporizador, portapapeles, estante de archivos y baterías.
+**Every tab:** quick notes, music, clock, calendar and reminders, stopwatch, timer, clipboard, file shelf and batteries.
 
-<p align="center"><img src="docs/tour.gif" width="680" alt="Recorrido por las pestañas de Dynamic Notch abierto"></p>
+<p align="center"><img src="docs/en/tour.gif" width="680" alt="A tour of the tabs with Dynamic Notch open"></p>
 
-**Actividades en vivo y avisos:** con Dynamic Notch cerrado, la música, el cronómetro y el temporizador siguen a la vista junto al notch. También avisa cuando conectas los AirPods, cuando enchufas el cargador y cuando a un dispositivo le queda poca batería.
+**Covers:** flip through the albums of the playlist that's playing, and click one to play it.
 
-<p align="center"><img src="docs/actividades.gif" width="680" alt="Actividades junto al notch y avisos de AirPods, carga y batería baja"></p>
+<p align="center"><img src="docs/en/covers.gif" width="680" alt="The Covers view in the Music tab, with the albums of the playing playlist"></p>
 
-**Arrastra archivos al notch:** guárdalos en el estante para usarlos luego o envíalos por AirDrop.
+**Live activities and alerts:** with Dynamic Notch closed, music, the stopwatch and the timer stay in view beside the notch. It also lets you know when you connect your AirPods, plug in the charger, or a device is running low.
 
-<p align="center"><img src="docs/soltar.gif" width="680" alt="Zonas para soltar archivos: Estante y AirDrop"></p>
+<p align="center"><img src="docs/en/activities.gif" width="680" alt="Activities beside the notch and the AirPods, charging and low battery alerts"></p>
 
-**Tres temas:** Clásico, Desenfoque y Cristal.
+**Drag files onto the notch:** keep them on the shelf for later or send them with AirDrop.
 
-<p align="center"><img src="docs/temas.gif" width="680" alt="Dynamic Notch con los temas Clásico, Desenfoque y Cristal"></p>
+<p align="center"><img src="docs/en/drop.gif" width="680" alt="Drop zones for files: Shelf and AirDrop"></p>
 
-*Las animaciones usan datos de demostración.*
+**Three themes:** Classic, Blur and Glass.
 
-## Qué hace
+<p align="center"><img src="docs/en/themes.gif" width="680" alt="Dynamic Notch in the Classic, Blur and Glass themes"></p>
 
-- **Música:** portada, controles, barra de progreso, visualizador con los colores de la portada (Música y Spotify).
-- **Actividades en vivo junto al notch:** música, cronómetro, temporizador, próximo evento y estante; hasta 3 a la vez, como en iOS.
-- **Pestañas:** reloj, calendario y recordatorios, cronómetro, temporizador, portapapeles, estante de archivos (con AirDrop), batería (Mac, AirPods y otros dispositivos), sistema, espejo (cámara) y notas rápidas que se guardan en Notas.
-- **Temas:** Clásico (negro), Desenfoque y Cristal (Liquid Glass bajo un degradado negro, como en iOS 27).
-- En español o inglés, según el idioma de tu Mac.
+*The animations use demo data.*
 
-## Instalar
+## What it does
 
-1. Descarga `Dynamic-Notch-<versión>.dmg` desde [Releases](../../releases).
-2. Ábrelo y arrastra **Dynamic Notch** a la carpeta **Aplicaciones**.
-3. Abre la app desde Aplicaciones. La primera vez, macOS dirá que no puede verificarla, porque no está notarizada por Apple. Ve a **Ajustes del Sistema › Privacidad y seguridad**, baja hasta el mensaje sobre Dynamic Notch y pulsa **Abrir de todos modos**. Solo hace falta una vez.
+- **Music:** artwork, controls, progress bar and a visualizer in the artwork's colours (Music and Spotify), or the Covers view to flip through the playlist's albums.
+- **Live activities beside the notch:** music, stopwatch, timer, next event and shelf; up to 3 at once, as on iOS.
+- **Tabs:** clock, calendar and reminders, stopwatch, timer, clipboard, file shelf (with AirDrop), batteries (Mac, AirPods and other devices), system, mirror (camera) and quick notes saved to Notes.
+- **Themes:** Classic (black), Blur and Glass (Liquid Glass under a black gradient, as on iOS 27).
+- In Spanish or English, following your Mac's language.
 
-La app se abre sola al iniciar sesión; puedes desactivarlo desde su menú en la barra de menú (un cuadrado con una forma arriba, como el icono de la app), donde también está **Salir**.
+## Install
 
-**Requisitos:** macOS 15 o posterior, en un Mac con notch. Los temas Desenfoque y Cristal necesitan macOS 26.
+1. Download `Dynamic-Notch-<version>.dmg` from [Releases](../../releases).
+2. Open it and drag **Dynamic Notch** onto the **Applications** folder.
+3. Open the app from Applications. The first time, macOS says it can't verify it, because it isn't notarized by Apple. Go to **System Settings › Privacy & Security**, scroll down to the message about Dynamic Notch and click **Open Anyway**. You only do this once.
 
-## Permisos
+The app opens by itself when you log in; you can turn that off from its menu in the menu bar (a square with a shape at the top, like the app icon), where **Quit** is too.
 
-Cada permiso se pide solo cuando usas la función que lo necesita:
+**Requires** macOS 15 or later, on a Mac with a notch. The Blur and Glass themes need macOS 26.
 
-| Permiso | Para qué |
+## Permissions
+
+Each permission is asked for only when you use the feature that needs it:
+
+| Permission | What for |
 |---|---|
-| Automatización (Música, Spotify, Finder, Notas) | Portada y controles; archivos seleccionados para el estante; guardar notas |
-| Grabación de audio del sistema | Mover el visualizador al ritmo de la música. No graba nada |
-| Calendarios y Recordatorios | Tu próximo evento y los recordatorios de hoy |
-| Cámara | La pestaña Espejo. No graba nada |
-| Accesibilidad | Solo si activas cortar y pegar archivos con ⌘X / ⌘V en Finder |
+| Automation (Music, Spotify, Finder, Notes) | Artwork and controls; selected files for the shelf; saving notes |
+| System audio recording | Moving the visualizer to the music. Nothing is recorded |
+| Calendars and Reminders | Your next event and today's reminders |
+| Camera | The Mirror tab. Nothing is recorded |
+| Accessibility | Only if you turn on cutting and pasting files with ⌘X / ⌘V in Finder |
 
-La pestaña Sistema puede liberar espacio borrando cachés que se vuelven a crear solas (navegadores, Xcode, npm…). Siempre te muestra qué va a borrar y te pregunta antes.
+The System tab can free up space by deleting caches that rebuild themselves (browsers, Xcode, npm…). It always shows you what it will delete and asks first.
 
-Tus datos no salen de tu Mac. La única conexión a internet es para descargar la portada de la canción cuando suena Spotify (Spotify da la portada como enlace).
+Your data never leaves your Mac. The only internet connection is to download the artwork of the song playing in Spotify (Spotify gives the artwork as a link).
 
-## Compilar desde el código
+## Build from source
 
-Necesitas Xcode o las herramientas de línea de comandos con Swift 6.
+You need Xcode or the command line tools with Swift 6.
 
 ```bash
-swift build                 # compilar
-swift test                  # pruebas
-scripts/bundle.sh --install # crear la app e instalarla en Aplicaciones
-scripts/bundle.sh --dmg     # crear el DMG para compartir
-scripts/qa.sh               # QA completo: termina en APROBADO o RECHAZADO
+swift build                 # build
+swift test                  # tests
+scripts/bundle.sh --install # build the app and install it in Applications
+scripts/bundle.sh --dmg     # build the DMG to share
+scripts/qa.sh               # full QA: ends in APROBADO (passed) or RECHAZADO (failed)
 ```
 
-## Privacidad, términos y licencia
+## Privacy, terms and license
 
-- [Política de privacidad](PRIVACY.md): qué usa la app, qué guarda y cómo borrarlo.
-- [Términos de uso](TERMS.md)
-- [Licencia MIT](LICENSE) para el código. El nombre Dynamic Notch y su ícono quedan reservados (ver los [términos](TERMS.md#t-9)).
-- [Historial de cambios](CHANGELOG.md) · [Seguridad](SECURITY.md)
-- ¿Dudas o problemas? Abre un tema en [Issues](../../issues).
+- [Privacy Policy](PRIVACY.md#privacy-policy): what the app uses, what it stores and how to delete it.
+- [Terms of Use](TERMS.md#terms-of-use)
+- [MIT License](LICENSE) for the code. The Dynamic Notch name and icon are reserved (see the [terms](TERMS.md#terms-9)).
+- [Changelog](CHANGELOG.md#english) · [Security](SECURITY.md#reporting-a-vulnerability)
+- Questions or problems? Open an issue on [Issues](../../issues).
 
-Dynamic Notch no está afiliada a Apple.
+Dynamic Notch is not affiliated with Apple.
 
----
-
-**English:** read this page in English in [README.en.md](README.en.md), with the animations recorded in English.
-
-Creada por Jarov Dávila.
+Made by Jarov Dávila.

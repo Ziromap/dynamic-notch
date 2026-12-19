@@ -414,10 +414,14 @@ struct StopwatchWidget: View {
 struct MusicWidget: View {
     let media: MediaMonitor
     let volume: SystemVolume
+    var coverFlow = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        if let now = media.nowPlaying {
+        if let now = media.nowPlaying, coverFlow {
+            CoverFlowPlayer(media: media, now: now) { centredControls(now); permissionNote(now) }
+                .onAppear { media.resync(); media.readModes() }
+        } else if let now = media.nowPlaying {
             // Two rows, like the iOS expanded player: track and controls, then progress.
             VStack(spacing: 10) {
                 HStack(spacing: 12) {
@@ -481,33 +485,8 @@ struct MusicWidget: View {
                 }
                 .animation(reduceMotion ? IslandMotion.reduced : .spring(response: 0.35, dampingFraction: 0.85),
                            value: now.trackKey)
-                HStack(spacing: 14) {
-                    if let shuffle = media.shuffle {
-                        ModeButton(symbol: "shuffle", label: tr("Aleatorio", "Shuffle"), on: shuffle) { media.toggleShuffle() }
-                    }
-                    if now.elapsed != nil {
-                        // Ticks once a second, and only while it plays.
-                        TimelineView(.periodic(from: .secondBoundary, by: 1)) { context in
-                            TrackProgress(now: now, date: context.date) { media.seek(to: $0) }
-                                // Keeps asking (at most every 3 s) while it stays stuck, not only once.
-                                .onChange(of: context.date) { if stuckAtEnd(now, at: context.date) { media.resync() } }
-                        }
-                    } else {
-                        Spacer()
-                    }
-                    if let mode = media.repeatMode {
-                        ModeButton(symbol: mode == .one ? "repeat.1" : "repeat",
-                                   label: mode == .one ? tr("Repetir esta canción", "Repeat One") : tr("Repetir", "Repeat"), on: mode != .off) { media.cycleRepeat() }
-                    }
-                    if let level = volume.level {
-                        VolumeControl(level: level) { volume.set($0) }
-                    }
-                }
-                if media.needsPermission {
-                    Text(tr("Permite a Dynamic Notch controlar \(now.player.displayName) en Ajustes › Privacidad y seguridad › Automatización",
-                             "Allow Dynamic Notch to control \(now.player.displayName) in System Settings › Privacy & Security › Automation"))
-                        .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.5))
-                }
+                controlsRow(now)
+                permissionNote(now)
             }
             .onAppear { media.resync(); media.readModes() } // the truth, not the estimate, whenever you look
         } else {
@@ -522,6 +501,77 @@ struct MusicWidget: View {
 }
 
 extension MusicWidget {
+
+    /// Shuffle, progress, repeat and volume: the second row of both player styles.
+    func controlsRow(_ now: NowPlaying) -> some View {
+        HStack(spacing: 14) {
+            if let shuffle = media.shuffle {
+                ModeButton(symbol: "shuffle", label: tr("Aleatorio", "Shuffle"), on: shuffle) { media.toggleShuffle() }
+            }
+            if now.elapsed != nil {
+                // Ticks once a second while the tab is open; the player is only asked while it plays.
+                TimelineView(.periodic(from: .secondBoundary, by: 1)) { context in
+                    TrackProgress(now: now, date: context.date) { media.seek(to: $0) }
+                        // While it plays, checks the player's own clock every 10 s so the bar never drifts
+                        // ahead (and jumps back on pause); every 3 s while it looks stuck at the end.
+                        .onChange(of: context.date) {
+                            if now.isPlaying { media.resync(after: stuckAtEnd(now, at: context.date) ? 3 : 10) }
+                        }
+                }
+            } else {
+                Spacer()
+            }
+            if let mode = media.repeatMode {
+                ModeButton(symbol: mode == .one ? "repeat.1" : "repeat",
+                           label: mode == .one ? tr("Repetir esta canción", "Repeat One") : tr("Repetir", "Repeat"), on: mode != .off) { media.cycleRepeat() }
+            }
+            if let level = volume.level {
+                VolumeControl(level: level) { volume.set($0) }
+            }
+        }
+    }
+    @ViewBuilder func permissionNote(_ now: NowPlaying) -> some View {
+        if media.needsPermission {
+            Text(tr("Permite a Dynamic Notch controlar \(now.player.displayName) en Ajustes › Privacidad y seguridad › Automatización",
+                     "Allow Dynamic Notch to control \(now.player.displayName) in System Settings › Privacy & Security › Automation"))
+                .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.5))
+        }
+    }
+
+    /// The album view's controls, as the old landscape player had them: the bar across, then the buttons in the
+    /// middle (shuffle and repeat beside them) and the volume at the edge.
+    func centredControls(_ now: NowPlaying) -> some View {
+        VStack(spacing: 4) {
+            if now.elapsed != nil {
+                TimelineView(.periodic(from: .secondBoundary, by: 1)) { context in
+                    TrackProgress(now: now, date: context.date) { media.seek(to: $0) }
+                        .onChange(of: context.date) {
+                            if now.isPlaying { media.resync(after: stuckAtEnd(now, at: context.date) ? 3 : 10) }
+                        }
+                }
+                .padding(.horizontal, 24)
+            }
+            ZStack {
+                HStack(spacing: 14) {
+                    if let shuffle = media.shuffle {
+                        ModeButton(symbol: "shuffle", label: tr("Aleatorio", "Shuffle"), on: shuffle) { media.toggleShuffle() }
+                    }
+                    MediaButton(symbol: "backward.fill", label: tr("Anterior", "Previous")) { media.send(.previous) }
+                    MediaButton(symbol: now.isPlaying ? "pause.fill" : "play.fill",
+                                label: now.isPlaying ? tr("Pausar", "Pause") : tr("Reproducir", "Play"), size: 22) { media.send(.playpause) }
+                    MediaButton(symbol: "forward.fill", label: tr("Siguiente", "Next")) { media.send(.next) }
+                    if let mode = media.repeatMode {
+                        ModeButton(symbol: mode == .one ? "repeat.1" : "repeat",
+                                   label: mode == .one ? tr("Repetir esta canción", "Repeat One") : tr("Repetir", "Repeat"), on: mode != .off) { media.cycleRepeat() }
+                    }
+                }
+                if let level = volume.level {
+                    HStack { Spacer(); VolumeControl(level: level) { volume.set($0) } }
+                }
+            }
+        }
+    }
+
     /// The cover's colour at glow strength: same hue, more saturated and bright.
     static func glow(_ tint: Color) -> Color {
         guard let rgb = NSColor(tint).usingColorSpace(.deviceRGB) else { return tint }
