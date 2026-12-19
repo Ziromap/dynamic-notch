@@ -2,7 +2,7 @@
 
 English first; [en español más abajo](#espanol).
 
-## Unreleased
+## 0.18
 
 - Covers: a new view in the Music tab to flip through the albums of the playlist that's playing (drag, swipe or use the arrows) and click one to play it. Choose it in Settings › Tabs or with the button in the Music tab.
 - Fix: the AirPods battery card now updates again after they reconnect.
@@ -50,7 +50,7 @@ English first; [en español más abajo](#espanol).
 
 ## Español
 
-### Sin publicar
+## 0.18
 
 - Carátulas: una vista nueva en la pestaña Música para recorrer los álbumes de la lista que suena (arrastra, desliza o usa las flechas) y hacer clic en uno para reproducirlo. Se elige en Ajustes › Pestañas o con el botón de la pestaña Música.
 - Corrección: la tarjeta de batería de los AirPods vuelve a actualizarse cuando se reconectan.
@@ -83,11 +83,11 @@ English first; [en español más abajo](#espanol).
 - Arreglo: «Abrir al iniciar sesión» no se activaba si quedaba un registro de la versión llamada Isla.
 - Arreglo: el contenido de Ajustes ya no salta al cambiar de sección.
 
-### 0.16
+## 0.16
 
 - Icono nuevo.
 - La animación del tema Cristal va sincronizada con Dynamic Notch.
 
-### 0.15
+## 0.15
 
 - Primera versión pública: música, reloj, calendario, cronómetro, temporizador, portapapeles, Estante, baterías, Sistema, Espejo y Notas.
