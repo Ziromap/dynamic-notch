@@ -181,6 +181,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         center.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: .main) { [model] _ in
             MainActor.assumeIsolated { model.menuClosed() }
         }
+        // A Herramientas copy (a picked HEX, a result) is ours: it doesn't land in Portapapeles as if you copied it.
+        model.tools.didCopy = { [weak model] count in model?.lastChangeCount = count }
+        model.tools.pickEnded = { [weak model] in model?.colorPickEnded() }
         // QA hooks: open the island in a given state for screenshots.
         let env = QA.env
         if env["ISLA_EXPANDED"] != nil { model.expanded = true }
@@ -208,6 +211,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                             "Hi team,\nhere is this week's summary.\nPlease review the open items.")] {
                 _ = model.clipboard.add(.text(text))
             }
+        }
+        if let tools = env["ISLA_TOOLS"] { // QA, nothing saved: calculator (examples), result, colors
+            // calculator, result, colors, palette, dates, dates-result, qr
+            let mode: ToolsModel.Mode = tools.hasPrefix("dates") ? .dates : tools == "qr" ? .qr
+                : ["colors", "palette"].contains(tools) ? .colors : .calculator
+            model.tools.demo(mode, result: ["result", "palette", "dates-result"].contains(tools))
         }
         if env["ISLA_CALENDAR"] != nil { model.calendar.demo() }
         if env["ISLA_STORAGE"] != nil { model.storage.demo() } // QA: a sample cleanup list, no script run
@@ -472,7 +481,7 @@ final class IslandPanel: NSPanel {
         // Opened without the cursor (a peek), the island isn't key yet: a click on the note's text makes it
         // key first, so that same click puts the cursor there.
         if event.type == .leftMouseDown, !isKeyWindow, allowsKey(),
-           contentView?.hitTest(event.locationInWindow) is NSTextView { makeKey() }
+           [contentView?.hitTest(event.locationInWindow)].contains(where: { $0 is NSTextView || $0 is NSTextField }) { makeKey() }
         // Typing in a note: every key goes to it.
         guard event.type == .keyDown || event.type == .flagsChanged, !(firstResponder is NSTextView) else {
             return super.sendEvent(event)

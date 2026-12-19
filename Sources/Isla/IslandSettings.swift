@@ -177,8 +177,8 @@ struct SettingsWidget: View {
     }
 
     @ViewBuilder private var privacy: some View {
-        note(tr("Tus datos se quedan en tu Mac: Dynamic Notch no tiene cuentas, anuncios ni estadísticas, y solo envía algo cuando tú lo pides (AirDrop, Notas). Solo se conecta a internet para la portada de la canción que suena en Spotify y, si lo dejas activado, para buscar versiones nuevas.",
-                "Your data stays on your Mac: Dynamic Notch has no accounts, ads or analytics, and only sends something when you ask (AirDrop, Notes). It only goes online for the artwork of the song playing in Spotify and, if you leave it on, to look for new versions."))
+        note(tr("Tus datos se quedan en tu Mac: Dynamic Notch no tiene cuentas, anuncios ni estadísticas, y solo envía algo cuando tú lo pides (AirDrop, Notas). Solo se conecta a internet para la portada de la canción que suena en Spotify, para las tasas de cambio cuando escribes una divisa en la calculadora y, si lo dejas activado, para buscar versiones nuevas.",
+                "Your data stays on your Mac: Dynamic Notch has no accounts, ads or analytics, and only sends something when you ask (AirDrop, Notes). It only goes online for the artwork of the song playing in Spotify, for exchange rates when you type a currency in the calculator and, if you leave it on, to look for new versions."))
         option(tr("Buscar versiones nuevas", "Check for new versions"), isOn: Binding { model.updates.enabled } set: { model.updates.enabled = $0 })
         note(tr("Al abrir la app y una vez al día pregunta a GitHub cuál es la última versión y te avisa en Dynamic Notch. No envía tus datos ni instala nada.",
                 "When the app opens and once a day it asks GitHub for the latest version and tells you in Dynamic Notch. It doesn’t send your data or install anything."))

@@ -35,7 +35,7 @@ Dynamic Notch (the "app") is a free, open-source macOS app made and maintained b
 
 - **Your data stays on your Mac.** The app has no accounts, servers of its own, ads, analytics or tracking. The author receives none of your data.
 - **Something is only sent when you ask:** files with AirDrop, or a note to the Notes app.
-- **The only automatic connections** are the artwork of the song playing in Spotify, from Spotify's servers, and, unless you turn it off, a request to GitHub when it opens and once a day to find out the latest version.
+- **The only automatic connections** are the artwork of the song playing in Spotify, from Spotify's servers, and, unless you turn it off, a request to GitHub when it opens and once a day to find out the latest version. When you type a currency in the Tools calculator, it also downloads the day's exchange rates (at most every 12 hours), without sending what you typed.
 - **Each permission is asked for only when you use the feature that needs it,** and you can revoke it anytime in **System Settings › Privacy & Security**.
 
 <a id="privacy-3"></a>
@@ -51,6 +51,7 @@ Everything is processed on your Mac, while the app is running.
 | Calendar and reminders | Your upcoming events (with their location, link and notes, to find the meeting link) and today's and overdue reminders (Calendars and Reminders permission). It only changes a reminder when you mark it done | Nothing |
 | Clipboard | The last 12 things you copy, to show them to you | In memory only: erased when you quit the app. Nothing is recorded while the Clipboard tab is hidden |
 | Shelf | The location of the files you keep on it, and the Finder selection when you use ⌃⌥S or ⌃⌥A (Automation permission). Files are not copied. They're only sent with AirDrop when you ask | The list of locations, in the app's preferences |
+| Tools | What you calculate, the dates you type, the colors you pick with the eyedropper, your palettes, and the text and logo of a QR code | Calculations, dates and the QR text, only in memory while the app is open (a Wi‑Fi password is never saved). Colors (their HEX), palettes, world clocks and QR style, in the app's preferences until you delete them. The QR logo you choose, as a small copy in the app's folder in Application Support until you remove it. The eyedropper is the system's: it doesn't record or save the screen |
 | Quick notes | What you type in the Notes tab | The draft, in the app's preferences. It's only sent to the Notes app when you click **Save to Notes**; from there, Notes syncs it according to your iCloud account |
 | Mirror | The camera image, only while the tab is open (Camera permission). Nothing is recorded or saved | Nothing |
 | Batteries | The battery level of your Mac, and the name and battery of connected or recently used Bluetooth devices | Nothing |
@@ -89,6 +90,7 @@ The author shares your data with no one. The app only talks to these services, a
 |---|---|---|
 | Spotify | To download the artwork of the song playing in Spotify | Spotify's |
 | Apple (AirDrop, Notes and iCloud) | When you send files with AirDrop or save a note to Notes, which syncs it according to your iCloud account | Apple's |
+| ExchangeRate-API (open.er-api.com) | To download the day's exchange rates when you type a currency in the Tools calculator; the request carries no data of yours | ExchangeRate-API's |
 | GitHub | To look for new versions when the app opens and once a day (unless you turn it off), and when you click the buttons in **Settings › Privacy**, **Settings › About** or the version alert, which open pages in your browser | GitHub's |
 | Zoom, Google Meet, Microsoft Teams, Webex and other sites | Only if you click **Join** on a meeting; it opens in your browser or the meeting app | Each service's |
 
@@ -192,7 +194,7 @@ Dynamic Notch (la «app») es una app gratuita y de código abierto para macOS, 
 
 - **Tus datos se quedan en tu Mac.** La app no tiene cuentas, servidores propios, anuncios, estadísticas ni seguimiento. El autor no recibe ningún dato tuyo.
 - **Solo se envía algo cuando tú lo pides:** archivos por AirDrop o una nota a la app Notas.
-- **Las únicas conexiones automáticas** son la portada de la canción que suena en Spotify, desde los servidores de Spotify, y, si no lo desactivas, una consulta a GitHub al abrirla y una vez al día para saber cuál es la última versión.
+- **Las únicas conexiones automáticas** son la portada de la canción que suena en Spotify, desde los servidores de Spotify, y, si no lo desactivas, una consulta a GitHub al abrirla y una vez al día para saber cuál es la última versión. Cuando escribes una divisa en la calculadora de Herramientas, también descarga las tasas de cambio del día (como mucho cada 12 horas), sin enviar lo que escribiste.
 - **Cada permiso se pide solo cuando usas la función que lo necesita,** y puedes retirarlo cuando quieras en **Ajustes del Sistema › Privacidad y seguridad**.
 
 <a id="p-3"></a>
@@ -208,6 +210,7 @@ Todo se procesa en tu Mac, mientras la app está abierta.
 | Calendario y recordatorios | Tus próximos eventos (con su ubicación, enlace y notas, para encontrar el enlace de la reunión) y los recordatorios de hoy y vencidos (permiso de Calendarios y Recordatorios). Solo cambia un recordatorio cuando tú lo marcas como hecho | Nada |
 | Portapapeles | Las últimas 12 cosas que copias, para mostrártelas | Solo en memoria: se borran al salir de la app. No se registra nada mientras la pestaña Portapapeles está oculta |
 | Estante | La ubicación de los archivos que guardas en él, y lo seleccionado en Finder cuando usas ⌃⌥S o ⌃⌥A (permiso de Automatización). No copia los archivos. Solo los envía por AirDrop cuando tú lo pides | La lista de ubicaciones, en las preferencias de la app |
+| Herramientas | Lo que calculas, las fechas que escribes, los colores que tomas con el cuentagotas, tus paletas, y el texto y el logo de un código QR | Las operaciones, las fechas y el texto del QR, solo en memoria mientras la app está abierta (la contraseña de una Wi‑Fi nunca se guarda). Los colores (su HEX), las paletas, los relojes del mundo y el estilo del QR, en las preferencias de la app hasta que los borras. El logo del QR que eliges, como una copia pequeña en la carpeta de la app en Application Support hasta que lo quitas. El cuentagotas es el del sistema: no graba ni guarda la pantalla |
 | Notas rápidas | Lo que escribes en la pestaña Notas | El borrador, en las preferencias de la app. Solo se envía a la app Notas cuando pulsas **Guardar en Notas**; desde ahí, Notas lo sincroniza según tu cuenta de iCloud |
 | Espejo | La imagen de la cámara, solo mientras la pestaña está abierta (permiso de Cámara). No graba ni guarda nada | Nada |
 | Baterías | El nivel de batería de tu Mac y el nombre y la batería de los dispositivos Bluetooth conectados o usados hace poco | Nada |
@@ -246,6 +249,7 @@ El autor no comparte tus datos con nadie. La app solo se comunica con estos serv
 |---|---|---|
 | Spotify | Para descargar la portada de la canción que suena en Spotify | La de Spotify |
 | Apple (AirDrop, Notas e iCloud) | Cuando envías archivos por AirDrop o guardas una nota en Notas, que la sincroniza según tu cuenta de iCloud | La de Apple |
+| ExchangeRate-API (open.er-api.com) | Para descargar las tasas de cambio del día cuando escribes una divisa en la calculadora de Herramientas; la consulta no lleva datos tuyos | La de ExchangeRate-API |
 | GitHub | Para buscar versiones nuevas al abrir la app y una vez al día (si no lo desactivas), y cuando pulsas los botones de **Ajustes › Privacidad**, **Ajustes › Acerca de** o del aviso de versión, que abren páginas en tu navegador | La de GitHub |
 | Zoom, Google Meet, Microsoft Teams, Webex y otros sitios | Solo si pulsas **Unirse** en una reunión; se abre en tu navegador o en la app de la reunión | La de cada servicio |
 

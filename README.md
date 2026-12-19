@@ -44,6 +44,7 @@ A menu bar app (no Dock icon) that blends into the notch and opens with an anima
 - **Music:** artwork, controls, progress bar and a visualizer in the artwork's colours (Music and Spotify), or the Covers view to flip through the playlist's albums.
 - **Live activities beside the notch:** music, stopwatch, timer, next event and shelf; up to 3 at once, as on iOS.
 - **Tabs:** clock, calendar and reminders, stopwatch, timer, clipboard, file shelf (with AirDrop), batteries (Mac, AirPods and other devices), system, mirror (camera) and quick notes saved to Notes.
+- **Tools:** a calculator for everyday and developer math (units, currencies, px to rem, hex and bitwise), an eyedropper that keeps your HEX colors and turns one into a 50–1000 palette, date and time math with world clocks, and QR codes with your logo, styles and colors taken from the logo.
 - **Themes:** Classic (black), Blur and Glass (Liquid Glass under a black gradient, as on iOS 27).
 - In Spanish or English, following your Mac's language.
 

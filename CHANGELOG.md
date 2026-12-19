@@ -2,6 +2,16 @@
 
 English first; [en español más abajo](#espanol).
 
+## 0.19
+
+- **Tools:** a new tab with four utilities.
+  - **Calculator:** everyday and advanced math (functions, percentages, powers, factorials), developer math (hex, binary, bitwise, px ↔ rem with your base size), and conversions of length, weight, temperature, volume, data, energy, speed, area, pressure, time and currencies (the day's exchange rates). Examples show what it understands; the keypad is hidden until you want it.
+  - **Colors:** the system eyedropper keeps the HEX of every color you pick, with HEX, RGB, HSL and SwiftUI badges to copy. The island stays open after picking until you move back in and out.
+  - **Palettes:** turn a color into a 50–1000 scale (OKLCH), add steps in between, deprecate or remove them, and export to CSS, Tailwind, SwiftUI or JSON.
+  - **Date and time:** "today + 45 days", "days until 25/12", "between X and Y", Unix timestamps, plus up to 4 world clocks.
+  - **QR codes:** text, links or Wi‑Fi, in square, rounded or dot styles, with your logo (square, rounded or circle, three sizes) and colors that are your own, taken from the logo, or a gradient of the logo's colors. Copy or save as PNG. The island stays open while you choose a file.
+- Privacy policy: the Tools row and the exchange-rate service.
+
 ## 0.18
 
 - Covers: a new view in the Music tab to flip through the albums of the playlist that's playing (drag, swipe or use the arrows) and click one to play it. Choose it in Settings › Tabs or with the button in the Music tab.
@@ -49,6 +59,16 @@ English first; [en español más abajo](#espanol).
 <a id="espanol"></a>
 
 ## Español
+
+## 0.19
+
+- **Herramientas:** una pestaña nueva con cuatro utilidades.
+  - **Calculadora:** cálculos sencillos y avanzados (funciones, porcentajes, potencias, factoriales), de desarrollo (hex, binario, operaciones de bits, px ↔ rem con tu tamaño base) y conversiones de longitud, peso, temperatura, volumen, datos, energía, velocidad, área, presión, tiempo y divisas (tasas del día). Los ejemplos muestran lo que entiende; el teclado queda oculto hasta que lo quieras.
+  - **Colores:** el cuentagotas del sistema guarda el HEX de cada color que tomas, con badges HEX, RGB, HSL y SwiftUI para copiar. La isla sigue abierta tras tomar un color hasta que entras y vuelves a salir.
+  - **Paletas:** convierte un color en una escala de 50 a 1000 (OKLCH), añade pasos intermedios, deprécalos o quítalos, y expórtala a CSS, Tailwind, SwiftUI o JSON.
+  - **Fecha y hora:** «hoy + 45 días», «días hasta 25/12», «entre X y Y», timestamps Unix, y hasta 4 relojes del mundo.
+  - **Códigos QR:** texto, enlaces o Wi‑Fi, con estilo de cuadros, redondos o puntos, tu logo (cuadrado, redondeado o círculo, en tres tamaños) y colores propios, sacados del logo o en degradado con los colores del logo. Cópialo o guárdalo como PNG. La isla sigue abierta mientras eliges un archivo.
+- Política de privacidad: la fila de Herramientas y el servicio de tasas de cambio.
 
 ## 0.18
 

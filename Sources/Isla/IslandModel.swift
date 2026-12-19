@@ -5,7 +5,7 @@ import Observation
 
 enum IslandTab: String, CaseIterable {
     // Default order: time and media left of the notch, files and devices right. Users can change it.
-    case music, clock, calendar, stopwatch, timer, clipboard, shelf, battery, mirror, notes
+    case music, clock, calendar, stopwatch, timer, clipboard, shelf, battery, mirror, notes, tools
     /// Ajustes: always last in the row, never hidden or moved, so it's always there to undo a change.
     case settings
 
@@ -25,6 +25,7 @@ enum IslandTab: String, CaseIterable {
         case .shelf: "tray.full.fill"
         case .battery: "gauge.with.dots.needle.33percent"
         case .notes: "note.text"
+        case .tools: "wrench.and.screwdriver.fill"
         }
     }
 
@@ -41,6 +42,7 @@ enum IslandTab: String, CaseIterable {
         case .shelf: tr("Estante", "Shelf")
         case .battery: tr("Sistema", "System") // battery + storage; the raw name stays "battery" for saved settings
         case .notes: tr("Notas rápidas", "Quick Notes")
+        case .tools: tr("Herramientas", "Tools")
         }
     }
 }
@@ -76,6 +78,7 @@ final class IslandModel {
             if expanded { peeking = false } else { userOpened = false; peeking = hovering && openOnClick && !hiddenForFullScreen }
             if !expanded, oldValue { // closing, not an already-closed island told again
                 mirrorChosen = false // reopening on Espejo shows "Verme", never the camera
+                tools.releaseIsland() // closed some other way (a shortcut, the menu): the hold is over
                 // Ajustes is somewhere you go, not where the island should reopen as you sweep past the notch.
                 if tab == .settings { tab = beforeSettings.flatMap { visibleTabs.contains($0) ? $0 : nil } ?? visibleTabs[0] }
                 openOnLiveActivity()
@@ -121,7 +124,7 @@ final class IslandModel {
             try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled, let self else { return }
             self.peekReturn = nil
-            guard !self.held, self.alert == nil, self.drop == nil, !self.storage.holdsIsland else { return }
+            guard !self.held, self.alert == nil, self.drop == nil, !self.heldOpen else { return }
             self.expanded = false
             if restore, self.tab == tab { self.tab = previous }
         }
@@ -200,8 +203,9 @@ final class IslandModel {
     }
 
     static let maxVisibleTabs = 9
-    /// 10 tabs, room for 9: Espejo (the camera) starts hidden, one click away in Ajustes.
-    static let defaultHidden: Set<IslandTab> = [.mirror]
+    /// 11 tabs, room for 9: Espejo (the camera) and Cronómetro (Temporizador stays) start hidden, one click
+    /// away in Ajustes.
+    static let defaultHidden: Set<IslandTab> = [.mirror, .stopwatch]
 
     func setTab(_ tab: IslandTab, visible: Bool) {
         if visible, hiddenTabs.contains(tab), visibleTabs.count >= Self.maxVisibleTabs { return } // no room in the row
@@ -389,6 +393,9 @@ final class IslandModel {
     }
     let shelf = ShelfModel()
     let notes = QuickNotes()
+    let tools = ToolsModel()
+    /// Kept open with the pointer away: a clean in progress, or a color being picked in Herramientas.
+    var heldOpen: Bool { storage.holdsIsland || tools.holdsIsland }
     let updates = UpdateChecker()
     /// Where a file being dragged over the island would land; nil when nothing is being dragged.
     var drop: DropZone? { didSet { updateCamera() } }
@@ -426,7 +433,7 @@ final class IslandModel {
     func clearAlert() { alertTask?.cancel(); alert = nil }
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
     @ObservationIgnored private var copiedTask: Task<Void, Never>?
-    @ObservationIgnored private var lastChangeCount = NSPasteboard.general.changeCount
+    @ObservationIgnored var lastChangeCount = NSPasteboard.general.changeCount
 
     init() {
         loadTabs()
@@ -469,7 +476,7 @@ final class IslandModel {
             // Leave the result up a moment, then close if you've moved away.
             Task { [weak self] in
                 try? await Task.sleep(for: .seconds(2.5))
-                guard let self, !self.hovering, self.alert == nil, !self.storage.holdsIsland else { return }
+                guard let self, !self.hovering, self.alert == nil, !self.heldOpen else { return }
                 self.expanded = false
             }
         }
@@ -507,16 +514,24 @@ final class IslandModel {
         if peekReturn != nil { hovering = false } else { hover(false) }
     }
 
+    /// A Herramientas pick ended. Closed meanwhile: nothing to hold. Pointer on the island: it closes as
+    /// usual when you leave. Pointer away: it stays open until you come back and leave.
+    func colorPickEnded() {
+        guard expanded else { return tools.releaseIsland() }
+        if cursorInIsland() { hover(true) } else { hovering = false } // hover(true) also ends the hold
+    }
+
     func hover(_ inside: Bool) {
         if !inside && menuOpen { return } // the pointer went into the menu, not away
         hovering = inside
         hoverTask?.cancel()
+        if inside { tools.pointerEntered() }
         guard inside else {
             onHoverExpandedChange?(false)
             peeking = false
             storage.cancel()
             mirrorChosen = false // the camera never stays on for nobody, even while a clean holds the island open
-            expanded = storage.holdsIsland // a clean in progress stays on screen until it's done
+            expanded = heldOpen // a clean in progress, or a color being picked, stays on screen
             return
         }
         guard !expanded else { onHoverExpandedChange?(true); return }
@@ -653,7 +668,7 @@ final class IslandModel {
             if !self.queuedAlerts.isEmpty {
                 let next = self.queuedAlerts.removeFirst()
                 self.present(next.alert, sound: next.sound, for: next.seconds)
-            } else if !self.held, !self.storage.holdsIsland, !self.welcome {
+            } else if !self.held, !self.heldOpen, !self.welcome {
                 self.expanded = false
             }
         }

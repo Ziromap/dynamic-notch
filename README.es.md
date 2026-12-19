@@ -44,6 +44,7 @@ Una app de barra de menú (sin icono en el Dock) que se funde con el notch y se 
 - **Música:** portada, controles, barra de progreso, visualizador con los colores de la portada (Música y Spotify), o la vista Carátulas para recorrer los álbumes de la lista.
 - **Actividades en vivo junto al notch:** música, cronómetro, temporizador, próximo evento y estante; hasta 3 a la vez, como en iOS.
 - **Pestañas:** reloj, calendario y recordatorios, cronómetro, temporizador, portapapeles, estante de archivos (con AirDrop), batería (Mac, AirPods y otros dispositivos), sistema, espejo (cámara) y notas rápidas que se guardan en Notas.
+- **Herramientas:** una calculadora para cálculos del día a día y de desarrollo (unidades, divisas, px a rem, hex y operaciones de bits), un cuentagotas que guarda tus colores HEX y crea con uno una paleta de 50 a 1000, cálculos de fechas con relojes del mundo, y códigos QR con tu logo, estilos y colores sacados del logo.
 - **Temas:** Clásico (negro), Desenfoque y Cristal (Liquid Glass bajo un degradado negro, como en iOS 27).
 - En español o inglés, según el idioma de tu Mac.
 

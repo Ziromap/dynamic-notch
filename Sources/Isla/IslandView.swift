@@ -328,6 +328,7 @@ private struct ExpandedContent: View {
                     case .clipboard: ClipboardWidget(model: model)
                     case .shelf: ShelfWidget(model: model)
                     case .notes: QuickNotesWidget(model: model)
+                    case .tools: ToolsWidget(tools: model.tools)
                     case .battery:
                         VStack(spacing: 6) {
                             BatteryWidget(power: model.power)
