@@ -1,0 +1,14 @@
+name: Idea · Feature request
+description: Propón algo nuevo o una mejora · Suggest something new or an improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Qué propones · What you suggest
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Para qué te serviría · How it would help you

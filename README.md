@@ -6,14 +6,14 @@
 
 <p align="center">
   La isla dinámica del iPhone, en el notch de tu Mac.<br>
-  <a href="../../releases/latest"><b>Descargar la última versión</b></a> · <a href="#english">English</a>
+  <a href="../../releases/latest"><b>Descargar la última versión</b></a> · <a href="README.en.md">English</a>
 </p>
 
 <p align="center">
   <img src="docs/hero.gif" width="680" alt="La isla se abre y se cierra sobre el notch mostrando la música que suena">
 </p>
 
-Una app de barra de menú (sin icono en el Dock) que se funde con el notch y se abre con una animación al pasar el cursor.
+Una app de barra de menú (sin icono en el Dock) que se funde con el notch y se abre con una animación al hacer clic (o, si lo prefieres, solo con pasar el cursor).
 
 ## En acción
 
@@ -81,22 +81,18 @@ scripts/bundle.sh --dmg     # crear el DMG para compartir
 scripts/qa.sh               # QA completo: termina en APROBADO o RECHAZADO
 ```
 
+## Privacidad, términos y licencia
+
+- [Política de privacidad](PRIVACY.md): qué usa la app, qué guarda y cómo borrarlo.
+- [Términos de uso](TERMS.md)
+- [Licencia MIT](LICENSE) para el código. El nombre Dynamic Notch y su ícono quedan reservados (ver los [términos](TERMS.md#t-9)).
+- [Historial de cambios](CHANGELOG.md) · [Seguridad](SECURITY.md)
+- ¿Dudas o problemas? Abre un tema en [Issues](../../issues).
+
+Dynamic Notch no está afiliada a Apple.
+
 ---
 
-<a id="english"></a>
+**English:** read this page in English in [README.en.md](README.en.md), with the animations recorded in English.
 
-## English
-
-The animations above show every tab, the live activities and alerts, dropping files on the notch and the three themes (with demo data).
-
-The iPhone's Dynamic Island, on your Mac's notch. A menu bar app (no Dock icon) that blends into the notch and opens with an animation when you hover over it.
-
-**Features:** music with artwork, controls and a visualizer in the artwork's colours; up to 3 live activities beside the notch; tabs for clock, calendar and reminders, stopwatch, timer, clipboard, file shelf (with AirDrop), batteries, system, mirror and quick notes saved to Notes; Classic, Blur and Glass themes. In Spanish or English, following your Mac.
-
-**Install:** download the `.dmg` from [Releases](../../releases), open it and drag **Dynamic Notch** onto **Applications**. The first time, macOS says it can't verify the app because it isn't notarized by Apple: go to **System Settings › Privacy & Security**, scroll to the message about Dynamic Notch and click **Open Anyway**. You only do this once.
-
-**Requires** macOS 15 or later on a Mac with a notch; the Blur and Glass themes need macOS 26.
-
-**Privacy:** each permission is asked only when you use the feature that needs it, and your data never leaves your Mac. The only connection is to download the artwork of what's playing in Spotify (Spotify gives it as a link). The System tab can free space by deleting caches that rebuild themselves; it always shows what it will delete and asks first. Accessibility permission is only asked if you turn on cutting and pasting files with ⌘X / ⌘V in Finder.
-
-Made by Jarov Dávila.
+Creada por Jarov Dávila.

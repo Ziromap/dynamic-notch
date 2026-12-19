@@ -9,10 +9,11 @@ struct IslandShape: Shape {
     /// Leaves out the top edge (along the screen's edge): for drawing the outline.
     var open = false
 
-    static let maxEar: CGFloat = 8
+    static let maxEar: CGFloat = 10
 
+    /// Reaches full size after a few points of growth, so the 10 % hover already blends into the bezel.
     static func ear(height: CGFloat, base: CGFloat) -> CGFloat {
-        min(maxEar, max(0, (height - base) * 0.12))
+        min(maxEar, max(0, (height - base) * 1.2))
     }
 
     func path(in rect: CGRect) -> Path {

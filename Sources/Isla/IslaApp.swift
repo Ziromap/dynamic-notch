@@ -11,7 +11,7 @@ struct IslaApp: App {
         MenuBarExtra {
             Button(tr("Ajustes…", "Settings…")) { delegate.showSettings() }
                 .keyboardShortcut(",")
-            LoginItemToggle()
+            LoginItemToggle(notes: false)
             Divider()
             Button(tr("Salir de Dynamic Notch", "Quit Dynamic Notch")) { NSApp.terminate(nil) }
                 .keyboardShortcut("q")
@@ -39,16 +39,112 @@ private let menuBarIcon: NSImage = {
 
 /// "Abrir al iniciar sesión": macOS's own login items (System Settings › General › Login Items).
 /// Only for the packaged app: a bare `swift run` binary has nothing for macOS to launch.
+enum LoginItem {
+    /// Fallback when macOS refuses SMAppService (see `enable`): a classic per-user launch agent that opens the
+    /// app by its bundle id at login. Removed when you turn the switch off.
+    static let agent = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/LaunchAgents/local.isla.login.plist")
+    /// shortcut: the file existing is taken as on; turning off its entry in System Settings › Allow in the
+    /// Background isn't visible to the app. Upgrade if BTM ever offers a way to read it.
+    static var usesAgent: Bool { FileManager.default.fileExists(atPath: agent.path) }
+    static var isOn: Bool { SMAppService.mainApp.status == .enabled || usesAgent }
+    static var needsApproval: Bool { !usesAgent && SMAppService.mainApp.status == .requiresApproval }
+
+    /// A record left by an older copy (Isla.app, before the rename) keeps the same identifier pointing at an
+    /// app that no longer exists; macOS answers "Operation not permitted" to this copy and won't let it clear
+    /// that record either. Then the launch agent does the job.
+    /// `respectingUser` (first launch, nobody asked): only register; never clear a record or add the agent,
+    /// since that could undo turning it off in System Settings.
+    static func enable(respectingUser: Bool = false) throws {
+        if respectingUser {
+            guard !usesAgent else { return try writeAgent() } // already on the agent: keep it pointing at this copy
+            return try SMAppService.mainApp.register()
+        }
+        if registered() { return }
+        // Don't throw away an approval the user already gave: only clear a record that isn't waiting on them.
+        if SMAppService.mainApp.status != .requiresApproval { try? SMAppService.mainApp.unregister() }
+        if registered() { return }
+        try writeAgent()
+    }
+
+    /// Registered the normal way; then the agent goes, or both would open the app at login.
+    private static func registered() -> Bool {
+        guard (try? SMAppService.mainApp.register()) != nil else { return false }
+        let status = SMAppService.mainApp.status
+        guard status == .enabled || status == .requiresApproval else { return false }
+        try? FileManager.default.removeItem(at: agent)
+        return true
+    }
+
+    static func disable() throws {
+        if usesAgent { try FileManager.default.removeItem(at: agent) }
+        if SMAppService.mainApp.status == .enabled || SMAppService.mainApp.status == .requiresApproval {
+            try SMAppService.mainApp.unregister()
+        }
+    }
+
+    private static func writeAgent() throws {
+        let plist: [String: Any] = ["Label": "local.isla.login",
+                                    // This copy, not whichever LaunchServices picks (a build or DMG copy).
+                                    "ProgramArguments": ["/usr/bin/open", Bundle.main.bundlePath],
+                                    // Shown as Dynamic Notch (not "open") in System Settings and the notification.
+                                    "AssociatedBundleIdentifiers": ["local.isla"],
+                                    "RunAtLoad": true]
+        try FileManager.default.createDirectory(at: agent.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0).write(to: agent, options: .atomic)
+    }
+}
+
+/// The switch, in Ajustes and in the menu bar menu. `notes`: explain approval or failure (not in the menu,
+/// where a long line has no room).
 struct LoginItemToggle: View {
-    @State private var enabled = SMAppService.mainApp.status == .enabled
+    var notes = true
+    @State private var enabled = LoginItem.isOn
+    @State private var approval = LoginItem.needsApproval
+    @State private var failed = false
+    /// macOS's own reason, shown under the note so a failure can be diagnosed.
+    @State private var reason = ""
 
     var body: some View {
-        Toggle(tr("Abrir al iniciar sesión", "Open at login"), isOn: Binding(get: { enabled }, set: { on in
-            try? on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
-            UserDefaults.standard.set(!on, forKey: "loginItemOff")
-            enabled = SMAppService.mainApp.status == .enabled
-        }))
+        let toggle = Toggle(isOn: Binding(get: { notes ? enabled || approval : LoginItem.isOn || LoginItem.needsApproval },
+                                          set: { wanted in
+            // The menu's check mark can be stale: flip what macOS really has, not what the menu showed.
+            let on = notes ? wanted : !(LoginItem.isOn || LoginItem.needsApproval)
+            var ok = true
+            reason = ""
+            do { try on ? LoginItem.enable() : LoginItem.disable() } catch { ok = false; reason = error.localizedDescription }
+            refresh()
+            ok = ok && (on ? (enabled || approval) : !enabled)
+            if ok { UserDefaults.standard.set(!on, forKey: "loginItemOff") }
+            failed = !ok
+            if failed && reason.isEmpty { reason = "status \(SMAppService.mainApp.status.rawValue)" }
+            if approval && on { SMAppService.openSystemSettingsLoginItems() }
+        })) { Text(tr("Abrir al iniciar sesión", "Open at login")).frame(maxWidth: .infinity, alignment: .leading) }
         .disabled(Bundle.main.bundleIdentifier == nil)
+        if notes {
+            VStack(alignment: .leading, spacing: 6) {
+                toggle
+                if approval || failed {
+                    Text(approval
+                         ? tr("Falta tu aprobación: activa Dynamic Notch en Ajustes del Sistema › General › Ítems de inicio.",
+                              "Needs your approval: turn on Dynamic Notch in System Settings › General › Login Items.")
+                         : tr("macOS no dejó cambiarlo. Prueba de nuevo o cámbialo en Ajustes del Sistema › General › Ítems de inicio (Abrir al iniciar sesión o Permitir en segundo plano).",
+                              "macOS didn’t allow the change. Try again, or change it in System Settings › General › Login Items (Open at Login or Allow in the Background).")
+                         + (approval || reason.isEmpty ? "" : " (\(reason))"))
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.orange.opacity(0.85))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .onAppear(perform: refresh) // it can change in System Settings while the app runs
+        } else {
+            toggle.onAppear(perform: refresh)
+        }
+    }
+
+    private func refresh() {
+        enabled = LoginItem.isOn
+        approval = LoginItem.needsApproval
     }
 }
 
@@ -73,6 +169,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // swift run has no bundle, so no icon: borrow the repo's, so Acerca de shows it in QA captures.
+        if Bundle.main.bundleIdentifier == nil, let icon = NSImage(contentsOfFile: "Resources/AppIcon.icns") {
+            NSApp.applicationIconImage = icon
+        }
+        // The language menu opens in its own window: keep the island open under it.
+        let center = NotificationCenter.default
+        center.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { [model] _ in
+            MainActor.assumeIsolated { model.menuOpened() }
+        }
+        center.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: .main) { [model] _ in
+            MainActor.assumeIsolated { model.menuClosed() }
+        }
         // QA hooks: open the island in a given state for screenshots.
         let env = ProcessInfo.processInfo.environment
         if env["ISLA_EXPANDED"] != nil { model.expanded = true }
@@ -90,8 +198,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             UserDefaults.standard.set(saved, forKey: "theme") // the saved choice stays as it was
         }
         if env["ISLA_CLIPBOARD"] != nil { // QA: sample copies, without reading the real clipboard
-            for text in ["Nota de la reunión", "https://www.apple.com/macbook-air/",
-                         "Hola equipo,\nos comparto el resumen de la semana.\nRevisen los puntos pendientes."] {
+            for text in [tr("Nota de la reunión", "Meeting notes"), "https://www.apple.com/macbook-air/",
+                         tr("Hola equipo,\nos comparto el resumen de la semana.\nRevisen los puntos pendientes.",
+                            "Hi team,\nhere is this week's summary.\nPlease review the open items.")] {
                 _ = model.clipboard.add(.text(text))
             }
         }
@@ -101,6 +210,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model.shelf.add(files.split(separator: ":").map { URL(fileURLWithPath: String($0)) })
         }
         if env["ISLA_SETTINGS"] != nil { showSettings() } // QA: the island open on Ajustes
+        // First launch: a short welcome. Never under the QA hooks (they set up their own scene), except
+        // ISLA_WELCOME, which forces it.
+        if env["ISLA_WELCOME"] != nil || (!UserDefaults.standard.bool(forKey: "welcomeShown")
+                                          && !env.keys.contains(where: { $0.hasPrefix("ISLA_") })) {
+            model.showWelcome()
+        }
+        if env["ISLA_PEEK"] != nil { model.peeking = true } // QA: the closed island grown, as under the pointer
         if env["ISLA_DROP"] != nil { model.drop = .airdrop } // QA: the drop zones, as while dragging
         if env["ISLA_CYCLE"] != nil { // QA: opens and closes every 2 s to check the animation
             Task { [model] in
@@ -154,8 +270,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let path = Bundle.main.bundlePath
         if Bundle.main.bundleIdentifier != nil, path.hasPrefix("/Applications/"),
            UserDefaults.standard.string(forKey: "loginItemPath") != path {
-            UserDefaults.standard.set(path, forKey: "loginItemPath")
-            if !UserDefaults.standard.bool(forKey: "loginItemOff") { try? SMAppService.mainApp.register() }
+            // Remembered only once it worked: a failed try (macOS busy) is tried again next launch.
+            if UserDefaults.standard.bool(forKey: "loginItemOff") || (try? LoginItem.enable(respectingUser: true)) != nil {
+                UserDefaults.standard.set(path, forKey: "loginItemPath")
+            }
         }
         model.onNotchExtraChange = { [weak self] in self?.place(keepState: true) }
         layout()

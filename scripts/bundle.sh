@@ -16,6 +16,8 @@ mkdir -p "$APP/Contents/Resources"
 cp -R Resources/en.lproj Resources/es.lproj "$APP/Contents/Resources/" # permission prompts per language
 cp Resources/limpieza-mac.sh "$APP/Contents/Resources/limpieza-mac.sh" # the cleaner Sistema runs
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns" # drawn by scripts/make-icon.swift
+cp LICENSE "$APP/Contents/Resources/LICENSE" # MIT: the notice travels with every copy of the app
+cp Resources/Author.png "$APP/Contents/Resources/Author.png" # GitHub photo, shipped so About never goes online
 # Liquid Glass icon (light, dark, tinted, clear) from Assets.car on macOS 26; macOS 15 takes a flat render of it
 # from the same file. Optional: without a working actool (no Xcode 26) the app keeps AppIcon.icns everywhere.
 ICONS=$(mktemp -d)

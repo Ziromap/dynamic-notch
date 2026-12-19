@@ -113,6 +113,9 @@ final class MediaMonitor {
 
     /// Asks for Automation (the system prompt, once) so artwork and controls work. Called when you open
     /// the Música tab: a moment you chose, with the music in front of you.
+    /// No disk cache: the privacy policy promises nothing from Spotify is kept on the Mac.
+    private static let artworkSession = URLSession(configuration: .ephemeral)
+
     func requestAccess() {
         guard !isDemo, let player = nowPlaying?.player else { return } // the demo never talks to a real player
         Task {
@@ -274,7 +277,7 @@ final class MediaMonitor {
             case .spotify:
                 if let url = await Self.run(.spotify, "get artwork url of current track", { $0.stringValue })
                     .flatMap(URL.init(string:)), url.scheme == "https" {
-                    data = try? await URLSession.shared.data(from: url).0
+                    data = try? await Self.artworkSession.data(from: url).0
                 }
             }
             // Decoding and averaging stay off the main thread.

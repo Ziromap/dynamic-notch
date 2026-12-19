@@ -1,0 +1,17 @@
+name: Compilar y probar · Build and test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    # The glass theme needs the macOS 26 SDK.
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar · Build
+        run: swift build -Xswiftc -warnings-as-errors
+      - name: Probar · Test
+        run: swift test

@@ -1,0 +1,40 @@
+name: Error · Bug report
+description: Algo no funciona como debería · Something doesn't work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Qué pasa · What happens
+      description: Qué esperabas y qué pasó en su lugar · What you expected and what happened instead
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Pasos para reproducirlo · Steps to reproduce
+      placeholder: |
+        1. Abre la pestaña… · Open the … tab
+        2. …
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: Versión de Dynamic Notch · Dynamic Notch version
+      description: Ajustes › Acerca de · Settings › About
+      placeholder: "0.16"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: Versión de macOS y modelo de Mac · macOS version and Mac model
+      placeholder: macOS 26.2, MacBook Air M3
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Capturas u otros detalles · Screenshots or other details
+      description: Revisa que no muestren datos personales · Make sure they don't show personal data

@@ -15,7 +15,7 @@ se expande con animación al pasar el cursor.
 - Empaquetar como app: `scripts/bundle.sh --open` (en `build/`) · instalar en Aplicaciones: `scripts/bundle.sh --install` · DMG para compartir: `scripts/bundle.sh --dmg`
 - El código conserva el nombre interno Isla (objetivos `Isla` e `IslaCore`, identificador `local.isla` para no perder ajustes); el nombre visible es Dynamic Notch.
 - Ganchos de QA (variables de entorno, solo con el binario sin empaquetar): `ISLA_EXPANDED`, `ISLA_TAB=clock|music|calendar|stopwatch|timer|clipboard|shelf|battery|mirror|notes|settings`,
-  `ISLA_STOPWATCH`, `ISLA_TIMER`, `ISLA_MUSIC`, `ISLA_CLIPBOARD`, `ISLA_CALENDAR`, `ISLA_STORAGE`, `ISLA_DEMO=airpods|charging|low|battery`, `ISLA_SHELF=ruta:ruta`, `ISLA_DROP`, `ISLA_SETTINGS`, `ISLA_CYCLE`, `ISLA_THEME=blur|glass`, `ISLA_TOUR=segundos` (recorre las pestañas, sin Espejo), `ISLA_DEMO_DELAY=segundos`
+  `ISLA_STOPWATCH`, `ISLA_TIMER`, `ISLA_MUSIC`, `ISLA_CLIPBOARD`, `ISLA_CALENDAR`, `ISLA_STORAGE`, `ISLA_DEMO=airpods|charging|low|battery`, `ISLA_SHELF=ruta:ruta`, `ISLA_DROP`, `ISLA_SETTINGS`, `ISLA_SECTION=general|appearance|tabs|privacy|about`, `ISLA_SECTION_CYCLE=privacy,about`, `ISLA_CYCLE`, `ISLA_THEME=blur|glass`, `ISLA_TOUR=segundos` (recorre las pestañas, sin Espejo), `ISLA_DEMO_DELAY=segundos`, `ISLA_UPDATE=0.99` (finge una versión nueva, sin preguntar a GitHub), `ISLA_WELCOME` (fuerza la bienvenida), `ISLA_PEEK` (la isla cerrada crecida, como bajo el cursor)
 - QA completo: `scripts/qa.sh` → termina en `APROBADO` o `RECHAZADO` (código de salida 0/1)
 
 ## Estructura

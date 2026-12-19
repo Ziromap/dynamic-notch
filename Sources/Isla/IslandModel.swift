@@ -64,12 +64,16 @@ enum IslandAlert: Equatable {
     case lowBattery(name: String, symbol: String, percent: Int)
     /// A Calendar event starts in 5 minutes: countdown, and a way in if it's a video call.
     case meeting(AgendaEvent)
+    /// A newer Dynamic Notch is on GitHub.
+    case update(version: String)
 }
 
 @MainActor @Observable
 final class IslandModel {
     var expanded = false {
         didSet {
+            // Click to open: closed under the pointer, it waits a little bigger again; open, it isn't "peeking".
+            if expanded { peeking = false } else { userOpened = false; peeking = hovering && openOnClick && !hiddenForFullScreen }
             if !expanded, oldValue { // closing, not an already-closed island told again
                 mirrorChosen = false // reopening on Espejo shows "Verme", never the camera
                 // Ajustes is somewhere you go, not where the island should reopen as you sweep past the notch.
@@ -82,6 +86,10 @@ final class IslandModel {
     }
     /// Instant feedback while the cursor rests on the island, before it expands.
     var peeking = false
+    /// You clicked it open (click mode). An alert or a peek that opened it under a waiting pointer still closes.
+    @ObservationIgnored private var userOpened = false
+    /// The pointer is keeping the island open: in click mode only once you clicked it.
+    private var held: Bool { hovering && (userOpened || !openOnClick) }
     var tab = IslandTab.clock { didSet { updateCamera() } }
     /// You chose to see yourself since the island last opened ("Verme", or picking Espejo).
     private(set) var mirrorChosen = false { didSet { updateCamera() } }
@@ -113,7 +121,7 @@ final class IslandModel {
             try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled, let self else { return }
             self.peekReturn = nil
-            guard !self.hovering, self.alert == nil, self.drop == nil, !self.storage.holdsIsland else { return }
+            guard !self.held, self.alert == nil, self.drop == nil, !self.storage.holdsIsland else { return }
             self.expanded = false
             if restore, self.tab == tab { self.tab = previous }
         }
@@ -208,8 +216,18 @@ final class IslandModel {
 
     // MARK: Options (Ajustes › General)
 
-    /// Pointing at a tab opens it (Ajustes still needs a click; Espejo opens on "Verme", camera off).
+    /// Pointing at a tab opens it (Espejo opens on "Verme", camera off).
     var hoverTabs = IslandModel.option("hoverTabs", default: true) { didSet { save(hoverTabs, "hoverTabs") } }
+    /// The closed island grows under the pointer and opens on a click; off, it opens on hover alone.
+    var openOnClick = IslandModel.option("openOnClick", default: true) { didSet { save(openOnClick, "openOnClick") } }
+    /// A light tap on the trackpad as the island grows and opens.
+    var haptics = IslandModel.option("haptics", default: true) { didSet { save(haptics, "haptics") } }
+
+    /// Felt only while a finger is on the trackpad, which moving the pointer or clicking means it is.
+    private func tap() {
+        guard haptics else { return }
+        NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+    }
     /// The island shows the clipboard for a moment whenever you copy or cut something.
     var showClipboardOnCopy = IslandModel.option("showClipboardOnCopy", default: true) {
         didSet { save(showClipboardOnCopy, "showClipboardOnCopy") }
@@ -292,7 +310,7 @@ final class IslandModel {
         }
         tabHoverTask?.cancel()
         tabHoverTarget = nil
-        guard hoverTabs, tab != .settings, tab != self.tab else { return }
+        guard hoverTabs, tab != self.tab, !welcome else { return } // the welcome stays until you click
         tabHoverTarget = tab
         tabHoverTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(180))
@@ -300,6 +318,7 @@ final class IslandModel {
             self.tabHoverTarget = nil
             // Pointing at Espejo shows its "Verme" button; only pressing it turns the camera on.
             if tab == .mirror { self.mirrorChosen = false }
+            if tab == .settings, self.tab != .settings { self.beforeSettings = self.tab } // closing goes back here
             self.tab = tab
         }
     }
@@ -361,11 +380,13 @@ final class IslandModel {
     var contentHeights: [String: CGFloat] = [:]
     var contentID: String {
         if drop != nil { return "drop" }
+        if welcome && alert == nil { return "welcome" }
         if case .meeting = alert { return "meeting" } // one height for every meeting, not one per event
         return alert.map { "\($0)" } ?? tab.rawValue
     }
     let shelf = ShelfModel()
     let notes = QuickNotes()
+    let updates = UpdateChecker()
     /// Where a file being dragged over the island would land; nil when nothing is being dragged.
     var drop: DropZone? { didSet { updateCamera() } }
     /// A shelf file is being dragged out: the island ignores it as a drop (it would flicker under the cursor).
@@ -392,6 +413,9 @@ final class IslandModel {
     /// so the window can take the keyboard only while you're on it.
     @ObservationIgnored var onHoverExpandedChange: ((Bool) -> Void)?
     @ObservationIgnored private var hovering = false
+    /// A menu (the language picker) is open: its window isn't the island's, so leaving the island for it
+    /// mustn't close the island under it. Closes on `menuClosed()` if the pointer is gone by then.
+    @ObservationIgnored private var menuOpen = false
     @ObservationIgnored private var hoverTask: Task<Void, Never>?
     @ObservationIgnored private var countdownTask: Task<Void, Never>?
     @ObservationIgnored private var alertTask: Task<Void, Never>?
@@ -427,6 +451,13 @@ final class IslandModel {
             self.present(.meeting(event), sound: "Glass", for: 12)
         }
         calendar.start()
+        updates.onNew = { [weak self] version in
+            // Hidden in full screen: not marked as told, so the next check tries again.
+            guard let self, !self.hiddenForFullScreen else { return }
+            UserDefaults.standard.set(version, forKey: "updateNotified")
+            self.present(.update(version: version), sound: "Tink", for: 8)
+        }
+        updates.start()
         applyShortcuts()
         if finderCut { cutter.setEnabled(true, ask: false) }
         storage.onCleaningFinished = { [weak self] in
@@ -459,7 +490,20 @@ final class IslandModel {
         }
     }
 
+    /// Only a menu opened from the open island under the pointer counts (not the menu bar's own menu).
+    func menuOpened() { menuOpen = expanded && hovering }
+
+    /// While it's open the pointer counts as still over the island, so the peek and alert timers wait too.
+    /// Closed: if the pointer ended up outside, close, unless a peek (Ajustes… from the island's own menu) runs.
+    func menuClosed() {
+        guard menuOpen else { return }
+        menuOpen = false
+        guard !cursorInIsland() else { return }
+        if peekReturn != nil { hovering = false } else { hover(false) }
+    }
+
     func hover(_ inside: Bool) {
+        if !inside && menuOpen { return } // the pointer went into the menu, not away
         hovering = inside
         hoverTask?.cancel()
         guard inside else {
@@ -472,6 +516,8 @@ final class IslandModel {
         }
         guard !expanded else { onHoverExpandedChange?(true); return }
         peeking = true
+        tap()
+        guard !openOnClick else { return } // it waits, a little bigger, for the click
         // Short dwell so sweeping across the menu bar doesn't open it; the peek answers instantly meanwhile.
         hoverTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(70))
@@ -481,6 +527,19 @@ final class IslandModel {
             self.expanded = true
             self.onHoverExpandedChange?(true)
         }
+    }
+
+    /// A click on the closed island: opens it, with a tap on the trackpad.
+    func click() {
+        guard !expanded else { return }
+        hoverTask?.cancel()
+        tap()
+        openOnLiveActivity()
+        // No pointer on it (VoiceOver, Voice Control): it closes by itself, like a peek.
+        guard hovering else { return peek(tab, for: 6) }
+        expanded = true
+        userOpened = true
+        onHoverExpandedChange?(true)
     }
 
     // MARK: Dropping files
@@ -540,7 +599,22 @@ final class IslandModel {
 
     /// A tab you chose (click or arrow). Choosing Música is the moment to ask for Automation, once:
     /// not when the island merely reopens on it as you sweep past the notch.
+    /// The first-launch welcome is showing (until "Empezar", or until you pick a tab to explore).
+    private(set) var welcome = false
+
+    func showWelcome() {
+        welcome = true
+        expanded = true
+    }
+
+    func finishWelcome() {
+        guard welcome else { return }
+        welcome = false
+        UserDefaults.standard.set(true, forKey: "welcomeShown")
+    }
+
     func select(_ tab: IslandTab) {
+        if hovering { finishWelcome() } // you picked a tab; a peek (copying, a shortcut) isn't you exploring
         if tab == .settings, self.tab != .settings { beforeSettings = self.tab }
         self.tab = tab
         if tab == .music { media.requestAccess() }
@@ -574,7 +648,7 @@ final class IslandModel {
             if !self.queuedAlerts.isEmpty {
                 let next = self.queuedAlerts.removeFirst()
                 self.present(next.alert, sound: next.sound, for: next.seconds)
-            } else if !self.hovering, !self.storage.holdsIsland {
+            } else if !self.held, !self.storage.holdsIsland, !self.welcome {
                 self.expanded = false
             }
         }

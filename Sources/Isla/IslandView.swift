@@ -55,7 +55,11 @@ struct IslandView: View {
         if model.expanded { return expanded }
         var size = notch
         if model.hasActivity { size.width += CompactActivity.sideWidth(model) * 2 }
-        if model.peeking { size.width += 14; size.height += 5 }
+        if model.peeking {
+            // Click to open: 10 % bigger, a clear "you can click this". Hover to open: a short nudge.
+            // Measured on the notch, so a wide island with activities grows as much as a bare one.
+            if model.openOnClick { size.width += notch.width * 0.1; size.height += notch.height * 0.1 } else { size.width += 14; size.height += 5 }
+        }
         size.width += 2 * IslandShape.ear(height: size.height, base: notch.height)
         return size
     }
@@ -121,7 +125,9 @@ struct IslandView: View {
             .overlay(alignment: .top) {
             if model.expanded {
                 ExpandedContent(model: model, notch: notch,
-                                viewport: expanded.height - notch.height - Self.bodyTop - Self.bodyInset)
+                                viewport: expanded.height - notch.height - Self.bodyTop - Self.bodyInset,
+                                shortest: Self.expandedSize(for: notch, content: 0, heights: model.heights).height
+                                    - notch.height - Self.bodyTop - Self.bodyInset)
                     .padding(.horizontal, IslandShape.maxEar)
                     // Fixed size: while the island shrinks the content is clipped, not re-laid out
                     // (re-layout changed its height mid-animation and cut the close short).
@@ -153,6 +159,10 @@ struct IslandView: View {
         }
         .contentShape(shape)
         .onHover { model.hover($0) }
+        // Only while closed: open, every click belongs to what's inside.
+        .gesture(TapGesture().onEnded { model.click() }, including: model.expanded ? .subviews : .all)
+        .accessibilityAddTraits(model.expanded ? [] : .isButton)
+        .accessibilityAction(named: tr("Abrir la isla", "Open the island")) { model.click() }
         // A second activity: its own small circle to the right, like the iPhone's split island.
         .overlay(alignment: .topTrailing) {
             let extras = CompactActivity.extras(model)
@@ -182,7 +192,8 @@ struct IslandView: View {
         .animation(animation, value: model.expanded ? 0 : CompactActivity.sideWidth(model)) // music → AirPods notice…
         .animation(reduceMotion ? IslandMotion.reduced : .spring(response: 0.34, dampingFraction: 0.82),
                    value: expanded.height)
-        .animation(reduceMotion ? IslandMotion.reduced : IslandMotion.peek, value: model.peeking)
+        // Click to open: it grows with the same bounce as opening, so the 10 % reads as alive.
+        .animation(reduceMotion ? IslandMotion.reduced : model.openOnClick ? IslandMotion.expand : IslandMotion.peek, value: model.peeking)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }
@@ -222,6 +233,9 @@ private struct ExpandedContent: View {
     let notch: CGSize
     /// Height available to the tab's content.
     let viewport: CGFloat
+    /// The viewport at the minimum height. Short content centers in this, not in `viewport`: that one
+    /// animates with the island, and centering in it slid the content along with the shape.
+    let shortest: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The colour of what's running in `tab`, as the closed island shows it; nil when nothing runs there.
@@ -295,6 +309,8 @@ private struct ExpandedContent: View {
                         DropZones(target: zone)
                     } else if let alert = model.alert {
                     AlertView(alert: alert)
+                } else if model.welcome {
+                    WelcomeView(model: model)
                 } else {
                     switch model.tab {
                     case .clock: ClockWidget(seconds: model.clockSeconds)
@@ -320,7 +336,7 @@ private struct ExpandedContent: View {
                 // Natural height, measured before the min-height frame below.
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if model.expanded { model.contentHeights[id] = $0 } }
                 // Short content sits centered in the minimum height.
-                .frame(minHeight: viewport)
+                .frame(minHeight: shortest)
                 // Room for the bottom fade: scrolled to the end, the last row sits fully above it.
                 .padding(.bottom, overflows ? 18 : 0)
             }

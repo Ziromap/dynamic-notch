@@ -312,6 +312,32 @@ struct AlertView: View {
             }
         case .meeting(let event):
             MeetingAlert(event: event)
+        case .update(let version):
+            HStack(spacing: 16) {
+                Image(systemName: "arrow.down.circle.fill")
+                    .font(.system(size: 32, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .symbolEffect(.bounce, options: .nonRepeating)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tr("Dynamic Notch \(version) disponible", "Dynamic Notch \(version) Available"))
+                        .font(.system(size: 20, weight: .semibold, design: .rounded))
+                    Text(tr("Mira las novedades y descárgala desde GitHub", "See what’s new and download it from GitHub"))
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.6))
+                }
+                .foregroundStyle(.white)
+                Spacer()
+                Button { NSWorkspace.shared.open(UpdateChecker.releases) } label: {
+                    Text(tr("Ver", "View"))
+                        .font(.system(size: 13, weight: .semibold))
+                        .padding(.horizontal, 14).padding(.vertical, 7)
+                        .foregroundStyle(.black)
+                        .background(.white, in: Capsule())
+                }
+                .buttonStyle(PressScale())
+                .accessibilityAddTraits(.isLink)
+            }
         case .lowBattery(let name, let symbol, let percent):
             HStack(spacing: 16) {
                 Image(systemName: symbol)

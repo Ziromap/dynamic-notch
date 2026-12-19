@@ -95,17 +95,17 @@ final class CalendarMonitor {
         isDemo = true
         access = .granted
         events = [
-            AgendaEvent(id: "1", title: "Reunión de diseño", start: now.addingTimeInterval(240), end: now.addingTimeInterval(2040),
+            AgendaEvent(id: "1", title: tr("Reunión de diseño", "Design review"), start: now.addingTimeInterval(240), end: now.addingTimeInterval(2040),
                         meetingURL: URL(string: "https://meet.google.com/abc-defg-hij"), color: [0.2, 0.6, 1]),
-            AgendaEvent(id: "2", title: "Comida con Ana", start: now.addingTimeInterval(7200), end: now.addingTimeInterval(10800),
+            AgendaEvent(id: "2", title: tr("Comida con Ana", "Lunch with Ana"), start: now.addingTimeInterval(7200), end: now.addingTimeInterval(10800),
                         location: "Café Central", color: [1, 0.6, 0.1]),
-            AgendaEvent(id: "3", title: "Entrega del proyecto", start: Calendar.current.startOfDay(for: now),
+            AgendaEvent(id: "3", title: tr("Entrega del proyecto", "Project deadline"), start: Calendar.current.startOfDay(for: now),
                         end: Calendar.current.startOfDay(for: now).addingTimeInterval(86400), isAllDay: true, color: [0.4, 0.8, 0.4]),
         ]
         reminderAccess = .granted
         reminders = [
-            AgendaReminder(id: "r1", title: "Pagar la luz", due: now.addingTimeInterval(-86400)),
-            AgendaReminder(id: "r2", title: "Llamar al dentista", due: now.addingTimeInterval(3 * 3600), hasTime: true,
+            AgendaReminder(id: "r1", title: tr("Pagar la luz", "Pay the electricity bill"), due: now.addingTimeInterval(-86400)),
+            AgendaReminder(id: "r2", title: tr("Llamar al dentista", "Call the dentist"), due: now.addingTimeInterval(3 * 3600), hasTime: true,
                            color: [0.2, 0.6, 1]),
         ]
         refreshSoon()

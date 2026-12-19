@@ -3,106 +3,293 @@ import IslaCore
 import SwiftUI
 
 /// Ajustes, inside the island: tabs (show, hide, order), height, start at login, reset and quit.
+/// Ajustes, sorted into sections so each one fits the island without a long scroll.
+enum SettingsSection: String, CaseIterable {
+    case general, appearance, tabs, privacy, about
+
+    var title: String {
+        switch self {
+        case .general: "General"
+        case .appearance: tr("Apariencia", "Appearance")
+        case .tabs: tr("Pestañas", "Tabs")
+        case .privacy: tr("Privacidad", "Privacy")
+        case .about: tr("Acerca de", "About")
+        }
+    }
+}
+
+/// Where the documents live, so the app and the README point at the same pages.
+enum AppLinks {
+    static let repo = URL(string: "https://github.com/Ziromap/dynamic-notch")!
+    // Each document is in Spanish, then English: the English reader lands on their half.
+    static let privacy = URL(string: "https://github.com/Ziromap/dynamic-notch/blob/main/PRIVACY.md" + tr("", "#privacy-policy"))!
+    static let terms = URL(string: "https://github.com/Ziromap/dynamic-notch/blob/main/TERMS.md" + tr("", "#terms-of-use"))!
+    static let license = URL(string: "https://github.com/Ziromap/dynamic-notch/blob/main/LICENSE")!
+    static let issues = URL(string: "https://github.com/Ziromap/dynamic-notch/issues")!
+    static let author = URL(string: "https://github.com/Ziromap")!
+    /// The author's GitHub photo, shipped in the app (swift run reads it from the repo).
+    static let authorPhoto = Bundle.main.image(forResource: "Author") ?? NSImage(contentsOfFile: "Resources/Author.png")
+    static let systemPrivacy = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy")!
+}
+
 struct SettingsWidget: View {
     let model: IslandModel
+    // QA: ISLA_SECTION=appearance… opens Ajustes on that section, for screenshots.
+    @State private var section = ProcessInfo.processInfo.environment["ISLA_SECTION"].flatMap(SettingsSection.init(rawValue:)) ?? .general
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            header(tr("Pestañas", "Tabs"))
-            TabSide(model: model, right: false)
-            TabSide(model: model, right: true)
-            note(tr("Arrastra las pestañas para ordenarlas o cambiarlas de lado. Las ocultas siguen avisándote junto al notch. Caben 9: para mostrar otra, oculta una.",
-                    "Drag tabs to reorder them or move them to the other side. Hidden tabs still notify you beside the notch. 9 fit: hide one to show another."))
-
-            SectionDivider()
-            header(tr("Altura", "Height"))
-            HeightSlider(title: tr("Mínima", "Minimum"), value: model.heights.min, range: IslandHeights.minRange) {
-                model.setHeights(model.heights.with(min: $0))
+            SectionPicker(selection: $section)
+            switch section {
+            case .general: general
+            case .appearance: appearance
+            case .tabs: tabs
+            case .privacy: privacy
+            case .about: about
             }
-            HeightSlider(title: tr("Máxima", "Maximum"), value: model.heights.max, range: IslandHeights.maxRange) {
-                model.setHeights(model.heights.with(max: $0))
-            }
-            note(tr("El contenido corto usa la mínima; el largo se desplaza a partir de la máxima. Se aplica al soltar.",
-                    "Short content uses the minimum; longer content scrolls past the maximum. Applies when you let go."))
-            NotchCalibration(model: model)
-            note(tr("Si el notch se ve más alto o más bajo que la isla cerrada, ajústalo aquí. Se nota mejor con música sonando, a los lados del notch.",
-                    "If the notch looks taller or shorter than the closed island, adjust it here. It’s easiest to see with music playing, beside the notch."))
-
-            SectionDivider()
-            header(tr("Tema", "Theme"))
-            ThemePicker(model: model)
-            note(tr("Al abrirse, la isla es Liquid Glass bajo un degradado negro. Desenfoque: cristal esmerilado, que sigue tu ajuste de Ajustes del Sistema › Apariencia. Cristal: siempre transparente (no depende de ese ajuste), curva lo de atrás en los bordes como la isla del iPhone. Cerrada sigue negra; con Reducir transparencia, siempre negra. Requiere macOS 26.",
-                    "When open, the island is Liquid Glass under a black gradient. Blur: frosted glass that follows System Settings › Appearance. Glass: always see-through (whatever that setting), bending what's behind it at the edges like the iPhone's island. Closed, it stays black; with Reduce Transparency, always black. Needs macOS 26."))
-
-            SectionDivider()
-            header("General")
-            option(tr("Mostrar los archivos del Estante con la isla cerrada", "Show Shelf files when the island is closed"),
-                   isOn: Binding { model.shelfBadge } set: { model.shelfBadge = $0 })
-            option(tr("Visualizador con el sonido real", "Visualizer follows the actual sound"), isOn: Binding { model.realVisualizer } set: { model.realVisualizer = $0 })
-            note(model.realVisualizer && model.visualizerDenied
-                 ? tr("Dynamic Notch no oye el sonido: permítelo en Ajustes del Sistema › Privacidad y seguridad › Grabación de audio del sistema, y vuelve a activar esta opción.",
-                      "Dynamic Notch can’t hear the sound: allow it in System Settings › Privacy & Security › System Audio Recording, then turn this option on again.")
-                 : tr("Mide lo que suena en tu Mac para mover las barras; no graba nada. macOS pedirá permiso de grabación de audio del sistema.",
-                      "Measures what’s playing on your Mac to move the bars; nothing is recorded. macOS will ask for system audio recording permission."))
-            option(tr("Mostrar los segundos en el reloj", "Show seconds on the clock"), isOn: Binding { model.clockSeconds } set: { model.clockSeconds = $0 })
-            option(tr("Cambiar de pestaña al pasar el cursor", "Switch tabs on hover"), isOn: Binding { model.hoverTabs } set: { model.hoverTabs = $0 })
-            option(tr("Mostrar el portapapeles al copiar o cortar", "Show the clipboard when you copy or cut"),
-                   isOn: Binding { model.showClipboardOnCopy } set: { model.showClipboardOnCopy = $0 })
-            option(tr("Atajos de teclado", "Keyboard shortcuts"), isOn: Binding { model.globalShortcuts } set: { model.globalShortcuts = $0 })
-            note(tr("⌃⌥V abre el portapapeles · ⌃⌥S guarda lo seleccionado en Finder en el Estante · ⌃⌥A lo envía por AirDrop.",
-                    "⌃⌥V opens the clipboard · ⌃⌥S saves the Finder selection to the Shelf · ⌃⌥A sends it with AirDrop."))
-            option(tr("Cortar archivos en Finder con ⌘X", "Cut files in Finder with ⌘X"), isOn: Binding { model.finderCut } set: { model.finderCut = $0 })
-            note(model.finderCut && !model.cutter.isRunning
-                 ? tr("Falta el permiso: activa Dynamic Notch en Ajustes del Sistema › Privacidad y seguridad › Accesibilidad, y vuelve a encender esta opción.",
-                      "Permission needed: turn on Dynamic Notch in System Settings › Privacy & Security › Accessibility, then turn this option on again.")
-                 : tr("⌘X y luego ⌘V mueven los archivos, como en Windows. macOS te pedirá permiso de Accesibilidad para Dynamic Notch.",
-                      "⌘X then ⌘V moves files, as in Windows. macOS will ask for Accessibility permission for Dynamic Notch."))
-            LoginItemToggle()
-                .toggleStyle(.switch)
-                .controlSize(.small)
-                .tint(.green)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 10).padding(.vertical, 7)
-                .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            HStack(spacing: 8) {
-                pill(tr("Restablecer todo", "Reset all"), disabled: model.tabOrder == IslandTab.rowTabs && model.hiddenTabs == IslandModel.defaultHidden
-                                                    && model.rightTabs == IslandModel.defaultRightTabs
-                                                    && model.heights == .standard && model.hoverTabs && model.showClipboardOnCopy && model.globalShortcuts && !model.finderCut && !model.clockSeconds && model.theme == .classic && model.shelfBadge && !model.realVisualizer) {
-                    model.resetTabs()
-                    model.setHeights(.standard)
-                    model.hoverTabs = true
-                    model.showClipboardOnCopy = true
-                    model.globalShortcuts = true
-                    model.finderCut = false
-                    model.clockSeconds = false
-                    model.theme = .classic
-                    model.shelfBadge = true
-                    model.realVisualizer = false
-                }
-                pill(tr("Salir de Dynamic Notch", "Quit Dynamic Notch"), disabled: false) { NSApp.terminate(nil) }
-            }
-
-            SectionDivider()
-            header(tr("Acerca de", "About"))
-            HStack(spacing: 10) {
-                Image(systemName: "capsule.fill")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 30, height: 30)
-                    .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Dynamic Notch \(Self.version)").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
-                    Text(tr("Creada por Jarov Dávila", "Made by Jarov Dávila")).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.55))
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 10).padding(.vertical, 7)
-            .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .accessibilityElement(children: .combine)
         }
         .environment(\.colorScheme, .dark)
+        .task {
+            // QA: ISLA_SECTION_CYCLE=privacy,about alternates sections every 1.5 s, to record the switch.
+            let cycle = (ProcessInfo.processInfo.environment["ISLA_SECTION_CYCLE"] ?? "").split(separator: ",")
+                .compactMap { SettingsSection(rawValue: String($0)) }
+            guard cycle.count > 1 else { return }
+            for i in 0... {
+                try? await Task.sleep(for: .seconds(1.5))
+                if Task.isCancelled { return }
+                section = cycle[i % cycle.count]
+            }
+        }
+    }
+
+    @ViewBuilder private var general: some View {
+        LoginItemToggle()
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .tint(.green)
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 10).padding(.vertical, 7)
+            .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+        SectionDivider()
+        header(tr("Abrir Dynamic Notch", "Opening Dynamic Notch"))
+        option(tr("Con un clic", "With a click"), isOn: Binding { model.openOnClick } set: { model.openOnClick = $0 })
+        note(tr("Al pasar el cursor crece un poco; haz clic para abrirlo. Apagado, se abre solo con pasar el cursor.",
+                "Hovering makes it a little bigger; click to open it. Off, it opens when you hover."))
+        option(tr("Respuesta háptica", "Haptic feedback"), isOn: Binding { model.haptics } set: { model.haptics = $0 })
+        note(tr("Un toque suave en el trackpad al crecer y al abrirse.", "A light tap on the trackpad as it grows and opens."))
+
+        SectionDivider()
+        header(tr("Comportamiento", "Behavior"))
+        option(tr("Cambiar de pestaña al pasar el cursor", "Switch tabs on hover"), isOn: Binding { model.hoverTabs } set: { model.hoverTabs = $0 })
+        option(tr("Mostrar el portapapeles al copiar o cortar", "Show the clipboard when you copy or cut"),
+               isOn: Binding { model.showClipboardOnCopy } set: { model.showClipboardOnCopy = $0 })
+        option(tr("Mostrar los archivos del Estante con la isla cerrada", "Show Shelf files when the island is closed"),
+               isOn: Binding { model.shelfBadge } set: { model.shelfBadge = $0 })
+        option(tr("Mostrar los segundos en el reloj", "Show seconds on the clock"), isOn: Binding { model.clockSeconds } set: { model.clockSeconds = $0 })
+
+        SectionDivider()
+        header(tr("Idioma", "Language"))
+        LanguagePicker()
+
+        SectionDivider()
+        header(tr("Atajos y Finder", "Shortcuts and Finder"))
+        option(tr("Atajos de teclado", "Keyboard shortcuts"), isOn: Binding { model.globalShortcuts } set: { model.globalShortcuts = $0 })
+        note(tr("⌃⌥V abre el portapapeles · ⌃⌥S guarda lo seleccionado en Finder en el Estante · ⌃⌥A lo envía por AirDrop.",
+                "⌃⌥V opens the clipboard · ⌃⌥S saves the Finder selection to the Shelf · ⌃⌥A sends it with AirDrop."))
+        option(tr("Cortar archivos en Finder con ⌘X", "Cut files in Finder with ⌘X"), isOn: Binding { model.finderCut } set: { model.finderCut = $0 })
+        note(model.finderCut && !model.cutter.isRunning
+             ? tr("Falta el permiso: activa Dynamic Notch en Ajustes del Sistema › Privacidad y seguridad › Accesibilidad, y vuelve a encender esta opción.",
+                  "Permission needed: turn on Dynamic Notch in System Settings › Privacy & Security › Accessibility, then turn this option on again.")
+             : tr("⌘X y luego ⌘V mueven los archivos, como en Windows. macOS te pedirá permiso de Accesibilidad para Dynamic Notch.",
+                  "⌘X then ⌘V moves files, as in Windows. macOS will ask for Accessibility permission for Dynamic Notch."))
+
+        SectionDivider()
+        pill(tr("Restablecer todos los ajustes", "Reset all settings"), disabled: isDefault) {
+            model.resetTabs()
+            model.setHeights(.standard)
+            model.hoverTabs = true
+            model.openOnClick = true
+            model.haptics = true
+            model.showClipboardOnCopy = true
+            model.globalShortcuts = true
+            model.finderCut = false
+            model.clockSeconds = false
+            model.theme = .classic
+            model.shelfBadge = true
+            model.realVisualizer = false
+        }
+        note(tr("Vuelve a dejar las pestañas, la altura, el tema, el visualizador y estas opciones como al instalar. No toca el idioma, el inicio de sesión, la calibración del notch, tus notas ni el Estante.",
+                "Puts tabs, height, theme, the visualizer and these options back as they were when installed. Language, open at login, notch calibration, your notes and the Shelf stay."))
+        SectionDivider()
+        pill(tr("Ver la bienvenida otra vez", "Show the welcome again"), disabled: false) { model.showWelcome() }
+        note(tr("Vuelve a mostrar la pantalla del primer arranque. No cambia ningún ajuste.",
+                "Shows the first-launch screen again. No setting changes."))
+    }
+
+    private var isDefault: Bool {
+        model.tabOrder == IslandTab.rowTabs && model.hiddenTabs == IslandModel.defaultHidden
+            && model.rightTabs == IslandModel.defaultRightTabs
+            && model.heights == .standard && model.hoverTabs && model.openOnClick && model.haptics && model.showClipboardOnCopy && model.globalShortcuts
+            && !model.finderCut && !model.clockSeconds && model.theme == .classic && model.shelfBadge && !model.realVisualizer
+    }
+
+    @ViewBuilder private var appearance: some View {
+        header(tr("Tema", "Theme"))
+        ThemePicker(model: model)
+        note(tr("Al abrirse, la isla es Liquid Glass bajo un degradado negro. Desenfoque: cristal esmerilado, que sigue tu ajuste de Ajustes del Sistema › Apariencia. Cristal: siempre transparente (no depende de ese ajuste). Cerrada sigue negra; con Reducir transparencia, siempre negra. Requiere macOS 26.",
+                "When open, the island is Liquid Glass under a black gradient. Blur: frosted glass that follows System Settings › Appearance. Glass: always see-through (whatever that setting). Closed, it stays black; with Reduce Transparency, always black. Needs macOS 26."))
+
+        SectionDivider()
+        header(tr("Altura", "Height"))
+        HeightSlider(title: tr("Mínima", "Minimum"), value: model.heights.min, range: IslandHeights.minRange) {
+            model.setHeights(model.heights.with(min: $0))
+        }
+        HeightSlider(title: tr("Máxima", "Maximum"), value: model.heights.max, range: IslandHeights.maxRange) {
+            model.setHeights(model.heights.with(max: $0))
+        }
+        note(tr("El contenido corto usa la mínima; el largo se desplaza a partir de la máxima. Se aplica al soltar.",
+                "Short content uses the minimum; longer content scrolls past the maximum. Applies when you let go."))
+
+        SectionDivider()
+        header("Notch")
+        NotchCalibration(model: model)
+        note(tr("Si el notch se ve más alto o más bajo que la isla cerrada, ajústalo aquí. Se nota mejor con música sonando, a los lados del notch.",
+                "If the notch looks taller or shorter than the closed island, adjust it here. It’s easiest to see with music playing, beside the notch."))
+    }
+
+    @ViewBuilder private var tabs: some View {
+        TabSide(model: model, right: false)
+        TabSide(model: model, right: true)
+        note(tr("Arrastra las pestañas para ordenarlas o cambiarlas de lado. Las ocultas siguen avisándote junto al notch. Caben 9: para mostrar otra, oculta una.",
+                "Drag tabs to reorder them or move them to the other side. Hidden tabs still notify you beside the notch. 9 fit: hide one to show another."))
+    }
+
+    @ViewBuilder private var privacy: some View {
+        note(tr("Tus datos se quedan en tu Mac: Dynamic Notch no tiene cuentas, anuncios ni estadísticas, y solo envía algo cuando tú lo pides (AirDrop, Notas). Solo se conecta a internet para la portada de la canción que suena en Spotify y, si lo dejas activado, para buscar versiones nuevas.",
+                "Your data stays on your Mac: Dynamic Notch has no accounts, ads or analytics, and only sends something when you ask (AirDrop, Notes). It only goes online for the artwork of the song playing in Spotify and, if you leave it on, to look for new versions."))
+        option(tr("Buscar versiones nuevas", "Check for new versions"), isOn: Binding { model.updates.enabled } set: { model.updates.enabled = $0 })
+        note(tr("Al abrir la app y una vez al día pregunta a GitHub cuál es la última versión y te avisa en la isla. No envía tus datos ni instala nada.",
+                "When the app opens and once a day it asks GitHub for the latest version and tells you in the island. It doesn’t send your data or install anything."))
+        option(tr("Visualizador con el sonido real", "Visualizer follows the actual sound"), isOn: Binding { model.realVisualizer } set: { model.realVisualizer = $0 })
+        note(model.realVisualizer && model.visualizerDenied
+             ? tr("Dynamic Notch no oye el sonido: permítelo en Ajustes del Sistema › Privacidad y seguridad › Grabación de audio del sistema, y vuelve a activar esta opción.",
+                  "Dynamic Notch can’t hear the sound: allow it in System Settings › Privacy & Security › System Audio Recording, then turn this option on again.")
+             : tr("Mide lo que suena en tu Mac para mover las barras; no graba nada. macOS pedirá permiso de grabación de audio del sistema.",
+                  "Measures what’s playing on your Mac to move the bars; nothing is recorded. macOS will ask for system audio recording permission."))
+
+        SectionDivider()
+        header(tr("Permisos, solo cuando usas la función", "Permissions, only when you use the feature"))
+        permission("music.note", tr("Automatización", "Automation"),
+                   tr("Música, Spotify, Finder y Notas: portada, controles, Estante y guardar notas", "Music, Spotify, Finder and Notes: artwork, controls, Shelf and saving notes"))
+        permission("calendar", tr("Calendarios y Recordatorios", "Calendars and Reminders"),
+                   tr("Tu próximo evento y los recordatorios de hoy", "Your next event and today’s reminders"))
+        permission("camera.fill", tr("Cámara", "Camera"), tr("La pestaña Espejo; no graba nada", "The Mirror tab; nothing is recorded"))
+        permission("keyboard", tr("Accesibilidad", "Accessibility"), tr("Solo para cortar archivos con ⌘X", "Only to cut files with ⌘X"))
+        HStack(spacing: 8) {
+            link(tr("Política de privacidad", "Privacy Policy"), AppLinks.privacy)
+            link(tr("Permisos de macOS", "macOS Permissions"), AppLinks.systemPrivacy)
+        }
+    }
+
+    @ViewBuilder private var about: some View {
+        HStack(spacing: 10) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: 34, height: 34)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Dynamic Notch").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                Text(tr("Versión \(Self.version) · Licencia MIT", "Version \(Self.version) · MIT License"))
+                    .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.55))
+            }
+            Spacer(minLength: 0)
+            Button { NSWorkspace.shared.open(AppLinks.author) } label: {
+                HStack(spacing: 6) {
+                    if let photo = AppLinks.authorPhoto {
+                        Image(nsImage: photo).resizable().frame(width: 20, height: 20).clipShape(Circle())
+                    }
+                    Text("@Ziromap")
+                }
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.85))
+                .padding(.leading, AppLinks.authorPhoto == nil ? 10 : 3).padding(.trailing, 10).padding(.vertical, 3)
+                .background(.white.opacity(0.1), in: Capsule())
+            }
+            .buttonStyle(PressScale())
+            .accessibilityLabel(tr("Creada por Ziromap, perfil en GitHub", "Made by Ziromap, GitHub profile"))
+            .accessibilityAddTraits(.isLink)
+            .help(tr("Creada por Ziromap", "Made by Ziromap"))
+        }
+        .padding(.horizontal, 10).padding(.vertical, 7)
+        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        if let version = model.updates.available {
+            Button { NSWorkspace.shared.open(UpdateChecker.releases) } label: {
+                Label(tr("Descargar la versión \(version)", "Download version \(version)"), systemImage: "arrow.down.circle.fill")
+                    .font(.system(size: 12, weight: .semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 7)
+                    .foregroundStyle(.black)
+                    .background(.white, in: Capsule())
+            }
+            .buttonStyle(PressScale())
+            .accessibilityAddTraits(.isLink)
+        }
+        Button { NSWorkspace.shared.open(AppLinks.repo) } label: {
+            Label(tr("Valora el proyecto en GitHub", "Star the project on GitHub"), systemImage: "star.fill")
+                .font(.system(size: 12, weight: .semibold))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 7)
+                .foregroundStyle(.white)
+                .background(.yellow.opacity(0.22), in: Capsule())
+        }
+        .buttonStyle(PressScale())
+        .accessibilityAddTraits(.isLink)
+        .help(tr("Una estrella en GitHub ayuda a que más gente la encuentre", "A star on GitHub helps more people find it"))
+        SectionDivider()
+        header(tr("Legal", "Legal"))
+        HStack(spacing: 8) {
+            link(tr("Términos de uso", "Terms of Use"), AppLinks.terms)
+            link(tr("Privacidad", "Privacy"), AppLinks.privacy)
+            link(tr("Licencia", "License"), AppLinks.license)
+        }
+        SectionDivider()
+        header(tr("Ayuda y código", "Help and Code"))
+        HStack(spacing: 8) {
+            link(tr("Reportar un problema", "Report a Problem"), AppLinks.issues)
+            link(tr("Código fuente", "Source Code"), AppLinks.repo)
+        }
+        note(tr("Dynamic Notch es gratuita y se ofrece tal cual, sin garantías. No está afiliada a Apple.",
+                "Dynamic Notch is free and provided as is, without warranty. Not affiliated with Apple."))
+        SectionDivider()
+        pill(tr("Salir de Dynamic Notch", "Quit Dynamic Notch"), disabled: false) { NSApp.terminate(nil) }
+    }
+
+    /// A pill that opens a page in the browser; VoiceOver announces it as a link.
+    private func link(_ title: String, _ url: URL) -> some View {
+        pill(title, disabled: false) { NSWorkspace.shared.open(url) }
+            .accessibilityAddTraits(.isLink)
+            .help(url.absoluteString)
+    }
+
+    private func permission(_ icon: String, _ title: String, _ detail: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.8))
+                .frame(width: 20)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(.white)
+                Text(detail).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.45))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 6)
+        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 
     /// "0.5" from the app's Info.plist; "dev" when run straight from `swift run`.
@@ -118,7 +305,7 @@ struct SettingsWidget: View {
     }
 
     private func option(_ title: String, isOn: Binding<Bool>) -> some View {
-        Toggle(title, isOn: isOn)
+        Toggle(isOn: isOn) { Text(title).frame(maxWidth: .infinity, alignment: .leading) } // switch on the right edge
             .toggleStyle(.switch)
             .controlSize(.small)
             .tint(.green)
@@ -250,7 +437,70 @@ private struct TabSettingRow: View {
     }
 }
 
-/// Clásico (black) or Cristal líquido.
+/// The app's language: the Mac's, or Spanish or English for this app only. Stored the way macOS stores a
+/// per-app language (AppleLanguages in the app's own domain), so the permission prompts follow it too.
+/// Takes effect on relaunch, as in System Settings › Language & Region › Applications.
+private struct LanguagePicker: View {
+    private static let domain = Bundle.main.bundleIdentifier ?? ProcessInfo.processInfo.processName
+    @State private var chosen = (UserDefaults.standard.persistentDomain(forName: domain)?["AppleLanguages"] as? [String])?.first
+    /// The relaunch didn't happen (unbundled run, or macOS refused to open the app): the choice applies next launch.
+    @State private var nextLaunch = Bundle.main.bundleIdentifier == nil
+
+    /// The choices, each in its own language so you can find yours whatever the app shows now.
+    /// shortcut: two languages; a third means adding it here, to CFBundleLocalizations and to `tr`.
+    private static let languages = [("es", "Español"), ("en", "English")]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(tr("Idioma de la app", "App language"))
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.white)
+                Spacer(minLength: 8)
+                Picker(tr("Idioma de la app", "App language"), selection: Binding(
+                    get: { Self.languages.first { isChosen($0.0) }?.0 ?? "" },
+                    set: { pick($0.isEmpty ? nil : $0) })) {
+                    Text(tr("Como el Mac", "Same as Mac")).tag("")
+                    Divider()
+                    ForEach(Self.languages, id: \.0) { Text($0.1).tag($0.0) }
+                }
+                .pickerStyle(.menu)
+                .labelsHidden()
+                .fixedSize()
+            }
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            Text(nextLaunch ? tr("El idioma cambia la próxima vez que abras Dynamic Notch.", "The language changes the next time you open Dynamic Notch.")
+                            : tr("Dynamic Notch se vuelve a abrir para cambiar de idioma.", "Dynamic Notch reopens to change the language."))
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.white.opacity(0.4))
+                .padding(.horizontal, 4)
+        }
+    }
+
+    /// "es-MX" set in System Settings counts as Español.
+    private func isChosen(_ code: String?) -> Bool {
+        guard let chosen else { return code == nil }
+        return code.map(chosen.hasPrefix) ?? false
+    }
+
+    private func pick(_ code: String?) {
+        guard !isChosen(code) else { return }
+        chosen = code
+        if let code { UserDefaults.standard.set([code], forKey: "AppleLanguages") }
+        else { UserDefaults.standard.removeObject(forKey: "AppleLanguages") }
+        guard Bundle.main.bundleIdentifier != nil else { return } // swift run: applies next launch
+        // Quit first, then a helper reopens the app once this copy is gone: two copies at once would fight
+        // over the keyboard shortcuts and show two islands.
+        let helper = Process()
+        helper.executableURL = URL(fileURLWithPath: "/bin/sh")
+        helper.arguments = ["-c", "i=0; while /bin/kill -0 \"$1\" 2>/dev/null; do i=$((i+1)); [ $i -gt 100 ] && exit; sleep 0.1; done; /usr/bin/open \"$2\" || /usr/bin/open -b local.isla",
+                            "relaunch", String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundlePath]
+        do { try helper.run(); NSApp.terminate(nil) } catch { nextLaunch = true }
+    }
+}
+
+/// Clásico (black), Desenfoque or Cristal.
 private struct ThemePicker: View {
     let model: IslandModel
 
@@ -355,5 +605,30 @@ private struct HeightSlider: View {
         }
         .padding(.horizontal, 10).padding(.vertical, 6)
         .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+}
+
+/// The row of sections at the top of Ajustes.
+private struct SectionPicker: View {
+    @Binding var selection: SettingsSection
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(SettingsSection.allCases, id: \.self) { section in
+                let selected = section == selection
+                Button { selection = section } label: {
+                    Text(section.title)
+                        .font(.system(size: 11, weight: .semibold))
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                        .foregroundStyle(.white.opacity(selected ? 1 : 0.6))
+                        .background(.white.opacity(selected ? 0.18 : 0.06), in: Capsule())
+                }
+                .buttonStyle(PressScale())
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .padding(.bottom, 2)
     }
 }
