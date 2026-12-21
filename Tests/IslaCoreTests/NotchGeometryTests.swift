@@ -28,6 +28,13 @@ private let screen = CGRect(x: 0, y: 0, width: 1470, height: 956)
     #expect(rect.maxY == screen.maxY)
 }
 
+@Test func floatingPillSitsInsideTheMenuBar() {
+    // A 20 pt pill with 2 pt clear above and below in the 24 pt menu bar of a screen without a notch.
+    let pill = NotchGeometry.fallbackSize.height - NotchGeometry.floatGap
+    #expect(pill == 20)
+    #expect(24 - NotchGeometry.fallbackSize.height == NotchGeometry.floatGap)
+}
+
 @Test func panelIsCenteredOnIslandAndTouchesTop() {
     let notch = CGRect(x: 635, y: 924, width: 200, height: 32)
     let frame = NotchGeometry.panelFrame(around: notch, size: CGSize(width: 400, height: 130), screenFrame: screen)

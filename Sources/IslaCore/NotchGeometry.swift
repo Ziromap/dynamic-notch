@@ -3,10 +3,12 @@ import CoreGraphics
 /// Pure geometry for placing the island. Kept free of AppKit so it can be unit-tested.
 public enum NotchGeometry {
     /// Island size on screens without a notch (external monitors, Macs without one): a small pill floating
-    /// just under the top edge, like the camera of the newest MacBook Pro. The height includes the gap above it.
-    public static let fallbackSize = CGSize(width: 124, height: 24)
+    /// just under the top edge, like the camera of the newest MacBook Pro. The height includes the gap above it:
+    /// a 20 pt pill centred in the 24 pt menu bar, 2 pt clear above and below, shaped like the iPhone's
+    /// Dynamic Island (126 × 37 pt, about 3.4 : 1).
+    public static let fallbackSize = CGSize(width: 68, height: 22)
     /// The see-through band above the floating pill.
-    public static let floatGap: CGFloat = 4
+    public static let floatGap: CGFloat = 2
 
     /// The notch rect in screen coordinates, or nil if the screen has no notch.
     /// `leftWidth` / `rightWidth` are the widths of the usable menu-bar areas on each side of it

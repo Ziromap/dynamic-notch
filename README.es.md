@@ -58,7 +58,7 @@ Una app de barra de menú (sin icono en el Dock) que se funde con el notch y se 
 - **Pestañas:** reloj, calendario y recordatorios, cronómetro, temporizador, portapapeles, estante de archivos (con AirDrop), batería (Mac, AirPods y otros dispositivos), sistema, espejo (cámara) y notas rápidas que se guardan en Notas.
 - **Sistema:** CPU y memoria con las apps que más usan, Mantener despierto (1 h, 2 h o sin límite, con cuenta atrás junto al notch), el uso de Claude Code y Codex (apagado hasta que lo actives; se lee de sus registros locales y no se envía nada), baterías y almacenamiento, en el orden que elijas.
 - **Estante:** convierte archivos ahí mismo: imágenes a JPG, PNG, HEIC o PDF, y vídeos a MP4 o a audio M4A.
-- **¿Sin notch?** En otras pantallas Dynamic Notch flota como una pequeña píldora arriba de la pantalla.
+- **¿Sin notch?** En otras pantallas Dynamic Notch es una pequeña píldora en la barra de menús que se oculta cuando no pasa nada y baja al acercar el puntero arriba al centro.
 - **Herramientas:** una calculadora para cálculos del día a día y de desarrollo (unidades, divisas, px a rem, hex y operaciones de bits), un cuentagotas que guarda tus colores HEX y crea con uno una paleta de 50 a 1000, cálculos de fechas con relojes del mundo, y códigos QR con tu logo, estilos y colores sacados del logo.
 - **Temas:** Clásico (negro), Desenfoque y Cristal (Liquid Glass bajo un degradado negro, como en iOS 27).
 - En español o inglés, según el idioma de tu Mac.

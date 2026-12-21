@@ -13,7 +13,7 @@ seguir esta guía. La identidad visual de Dynamic Notch no se cambia en una cont
 
 Dynamic Notch es una app de la barra de menús de macOS, sin icono en el Dock. Dibuja una forma negra sobre
 el notch del MacBook, que crece hasta una tarjeta al pasar el cursor o al hacer clic. En pantallas sin notch
-es una píldora pequeña que flota justo debajo del borde superior. La tarjeta tiene pestañas: Música, Reloj,
+es una píldora pequeña en la barra de menús, oculta en reposo (una zona invisible la hace bajar). La tarjeta tiene pestañas: Música, Reloj,
 Calendario, Cronómetro, Temporizador, Portapapeles, Estante, Sistema, Espejo, Notas rápidas, Herramientas y
 Ajustes.
 

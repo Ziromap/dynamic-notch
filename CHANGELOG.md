@@ -2,6 +2,11 @@
 
 English first; [en español más abajo](#espanol).
 
+## 0.20.1
+
+- **Displays without a notch:** the pill is now shaped like the iPhone's Dynamic Island (68 × 20 pt) and sits centred in the menu bar. With nothing going on it hides; point at the top centre and it drops down. With music, a timer, Keep awake or a notice it stays in view.
+- Its live activities are drawn to the pill's size, and stay centred as it grows under the pointer. A second activity's circle matches the pill.
+
 ## 0.20
 
 - **Synced lyrics** in the Music tab (off until you turn them on). The line being sung lights up with a soft sweep that follows the singing, slower on held words, as on iPhone. Scroll through the song with two fingers; it returns to the current line when you stop. Click a line to jump there. Lyrics come from LRCLIB.net.
@@ -84,6 +89,11 @@ English first; [en español más abajo](#espanol).
 <a id="espanol"></a>
 
 ## Español
+
+## 0.20.1
+
+- **Pantallas sin notch:** la píldora tiene ahora la forma de la Dynamic Island del iPhone (68 × 20 pt) y queda centrada en la barra de menús. Si no pasa nada se oculta; al acercar el puntero arriba al centro, baja. Con música, un temporizador, Mantener despierto o un aviso se queda a la vista.
+- Sus actividades se dibujan a la medida de la píldora y quedan centradas al crecer bajo el puntero. El círculo de una segunda actividad tiene su mismo tamaño.
 
 ## 0.20
 

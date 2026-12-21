@@ -58,7 +58,7 @@ A menu bar app (no Dock icon) that blends into the notch and opens with an anima
 - **Tabs:** clock, calendar and reminders, stopwatch, timer, clipboard, file shelf (with AirDrop), batteries (Mac, AirPods and other devices), system, mirror (camera) and quick notes saved to Notes.
 - **System:** CPU and memory with the apps using the most, Keep awake (1 h, 2 h or no limit, with a countdown beside the notch), Claude Code and Codex usage (off until you turn it on; read from their local logs, nothing is sent), batteries and storage, in the order you choose.
 - **Shelf:** convert files in place: images to JPG, PNG, HEIC or PDF, videos to MP4 or M4A audio.
-- **No notch?** On other displays Dynamic Notch floats as a small pill at the top of the screen.
+- **No notch?** On other displays Dynamic Notch is a small pill in the menu bar that hides while nothing is going on and drops down when you point at the top center.
 - **Tools:** a calculator for everyday and developer math (units, currencies, px to rem, hex and bitwise), an eyedropper that keeps your HEX colors and turns one into a 50–1000 palette, date and time math with world clocks, and QR codes with your logo, styles and colors taken from the logo.
 - **Themes:** Classic (black), Blur and Glass (Liquid Glass under a black gradient, as on iOS 27).
 - In Spanish or English, following your Mac's language.

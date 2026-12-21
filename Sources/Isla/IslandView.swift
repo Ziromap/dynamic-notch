@@ -61,7 +61,7 @@ struct IslandView: View {
     private var size: CGSize {
         if model.expanded { return expanded }
         var size = notch
-        if model.hasActivity { size.width += CompactActivity.sideWidth(model) * 2 }
+        if model.hasActivity { size.width += CompactActivity.sideWidth(model) * 2 * compactScale }
         if model.peeking {
             // Click to open: 10 % bigger, a clear "you can click this". Hover to open: a short nudge.
             // Measured on the notch, so a wide island with activities grows as much as a bare one.
@@ -69,6 +69,18 @@ struct IslandView: View {
         }
         size.width += 2 * IslandShape.ear(height: size.height, base: notch.height)
         return size
+    }
+
+    /// The floating pill is lower than a notch (20 pt, not 32): its live activity is drawn at 80 %.
+    private var compactScale: CGFloat { gap > 0 ? 0.8 : 1 }
+
+    /// No notch and nothing going on: the pill tucks up out of sight, so no fake notch sits in the menu bar.
+    /// Its place still answers the pointer (`contentShape` below): coming close, it drops down.
+    private var tucked: Bool { gap > 0 && !model.expanded && !model.hasActivity && !model.peeking }
+
+    private var tuckMotion: Animation {
+        let motion = reduceMotion ? IslandMotion.reduced : .spring(response: 0.32, dampingFraction: 0.8)
+        return tucked ? motion.delay(0.35) : motion
     }
 
     /// Only around something to see: the bare notch needs no outline.
@@ -142,9 +154,13 @@ struct IslandView: View {
                     .frame(width: expanded.width, height: expanded.height, alignment: .top)
                     .transition(.island(reduceMotion: reduceMotion))
             } else if model.hasActivity {
-                CompactActivity(model: model, notchWidth: notch.width, side: CompactActivity.sideWidth(model),
-                                artwork: min(22, notch.height - gap - 4))
-                    .frame(height: notch.height - gap)
+                // Scaled for the pill, with the centre gap widened so it comes back to the pill's width.
+                // A notch keeps its activity in the menu bar's row beside the camera; the pill, with no row
+                // to line up with, keeps it centred as it grows under the pointer.
+                CompactActivity(model: model, notchWidth: notch.width / compactScale, side: CompactActivity.sideWidth(model),
+                                artwork: min(22, (notch.height - gap - 4) / compactScale))
+                    .scaleEffect(compactScale)
+                    .frame(width: size.width, height: gap > 0 ? size.height - gap : notch.height - gap)
                     .padding(.top, gap)
                     .transition(.island(reduceMotion: reduceMotion))
             }
@@ -167,10 +183,17 @@ struct IslandView: View {
                 .opacity(showsOutline || glass ? 1 : 0)
                 .allowsHitTesting(false)
         }
+        // Tucked away: up above the screen's edge (a fade with Reduce Motion), dropping down when the pointer comes.
+        // Its own curve for these two only (the size keeps the island's spring), and it waits for a closing
+        // island to finish shrinking before it goes up, so closing still reads as a shrink, not a dissolve.
+        .animation(tuckMotion) { $0.offset(y: tucked && !reduceMotion ? -(size.height + 2) : 0).opacity(tucked ? 0 : 1) }
         // Floating pill: the see-through band above it counts too (the pointer rests on the screen's top edge),
-        // with a fill too faint to see so macOS sends its events here and not to the menu bar.
+        // with an all but invisible fill so macOS sends its events here and not to the menu bar. Tucked, the
+        // pill's whole place gets it: an invisible area that brings it back.
         .background(alignment: .top) {
-            if gap > 0 { Rectangle().fill(.black.opacity(0.02)).frame(height: gap + 1) }
+            // 0.005 rounds to 1/255: the least macOS still counts as "something here", too faint to see
+            // even over a light menu bar (0.02 showed as a faint shadow).
+            if gap > 0 { Rectangle().fill(.black.opacity(0.005)).frame(height: tucked ? size.height : gap + 1) }
         }
         .contentShape(gap > 0 ? AnyShape(Rectangle()) : AnyShape(shape))
         .onHover { model.hover($0) }
@@ -184,15 +207,19 @@ struct IslandView: View {
             HStack(spacing: Self.bubbleGap) {
                 ForEach(extras, id: \.self) { extra in
                     // Its own edge colour: the cover's only when it is the music.
-                    ActivityBubble(model: model, activity: extra, size: notch.height,
+                    // On the pill: as high as its body (below the gap) and drawn at its scale.
+                    ActivityBubble(model: model, activity: extra, size: (notch.height - gap) / compactScale,
                                    outline: showsOutline ? (extra == "music" ? outline : .white.opacity(0.18)) : nil)
+                        .scaleEffect(compactScale)
+                        .frame(width: notch.height - gap, height: notch.height - gap)
                         // Fades in once the island has settled, out at once when it opens: never rides its spring.
                         .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.25).delay(reduceMotion ? 0 : 0.3)),
                                                 removal: .opacity.animation(.easeOut(duration: 0.1))))
                 }
             }
             .fixedSize()
-            .offset(x: CGFloat(extras.count) * (notch.height + Self.bubbleGap))
+            .padding(.top, gap)
+            .offset(x: CGFloat(extras.count) * (notch.height - gap + Self.bubbleGap))
             .animation(animation, value: extras)
         }
         // The way in when macOS hides Isla's menu bar icon behind the notch (it does when the bar is full).

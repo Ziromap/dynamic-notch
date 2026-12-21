@@ -13,7 +13,7 @@ to follow this guide. The look and feel of Dynamic Notch is not up for change in
 
 Dynamic Notch is a menu-bar app for macOS (no Dock icon). It draws a black shape over the MacBook's notch.
 The shape grows into a card when you hover over it or click it. On screens without a notch it becomes a
-small pill floating just below the top edge. The card has tabs: Music, Clock, Calendar, Stopwatch, Timer,
+small pill in the menu bar, hidden while idle (an invisible area brings it down). The card has tabs: Music, Clock, Calendar, Stopwatch, Timer,
 Clipboard, Shelf, System, Mirror, Quick Notes, Tools and Settings.
 
 - Swift 6 with strict concurrency, AppKit and SwiftUI, Swift Package Manager. No Xcode project.
