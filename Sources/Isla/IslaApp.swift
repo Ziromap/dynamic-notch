@@ -213,11 +213,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         if let tools = env["ISLA_TOOLS"] { // QA, nothing saved: calculator (examples), result, colors
-            // calculator, result, colors, palette, dates, dates-result, qr
+            // calculator, result, number, colors, palette, dates, dates-result, qr
             let mode: ToolsModel.Mode = tools.hasPrefix("dates") ? .dates : tools == "qr" ? .qr
                 : ["colors", "palette"].contains(tools) ? .colors : .calculator
             model.tools.demo(mode, result: ["result", "palette", "dates-result"].contains(tools))
         }
+        if let note = env["ISLA_NOTE"] { model.notes.draft = note } // QA: saved under "quickNote"; delete it after
         if env["ISLA_CALENDAR"] != nil { model.calendar.demo() }
         if env["ISLA_STORAGE"] != nil { model.storage.demo() } // QA: a sample cleanup list, no script run
         if let files = env["ISLA_SHELF"] { // QA: shelve these paths (":"-separated) for screenshots
@@ -321,6 +322,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         model.onHoverExpandedChange = { [weak self] open in self?.setKeyboardFocus(open) }
+        model.onExitWatch = { [weak self] on in self?.panel.acceptsMouseMovedEvents = on }
         panel.allowsKey = { [weak model] in
             guard let model else { return false }
             return model.expanded && !model.hiddenForFullScreen

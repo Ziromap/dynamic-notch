@@ -48,30 +48,38 @@ import SwiftUI
 /// The Notas rápidas tab: type, then "Guardar en Notas" (or ⌘↩).
 struct QuickNotesWidget: View {
     let model: IslandModel
+    /// The tallest the note may grow, from the maximum height in Ajustes; longer notes scroll.
+    let room: CGFloat
     @FocusState private var focused: Bool
+    @State private var selection: TextSelection?
+    @State private var copied = false
 
     var body: some View {
         @Bindable var notes = model.notes
         // Minimal: the text sits straight on the island, a hairline under it, then the note and buttons.
         VStack(alignment: .leading, spacing: 6) {
-            ZStack(alignment: .topLeading) {
-                if notes.draft.isEmpty {
-                    Text(tr("Escribe una nota… la primera línea será el título.", "Write a note… the first line becomes its title."))
-                        .font(.system(size: 14)).foregroundStyle(.white.opacity(0.45))
-                        .padding(.leading, 5)
-                        .allowsHitTesting(false)
+            // The note's height as written (TextEditor pads lines 5 pt) sizes this in the same layout pass,
+            // so the island grows with the note from the first frame (no jump when switching tabs).
+            Text(notes.draft.hasSuffix("\n") || notes.draft.isEmpty ? notes.draft + " " : notes.draft)
+                .font(.system(size: 14))
+                .padding(.horizontal, 5)
+                .padding(.bottom, 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .hidden()
+                .frame(minHeight: 84, maxHeight: max(84, room - 44), alignment: .top)
+                .overlay(alignment: .topLeading) {
+                    ZStack(alignment: .topLeading) {
+                        if notes.draft.isEmpty {
+                            Text(tr("Escribe una nota… la primera línea será el título.", "Write a note… the first line becomes its title."))
+                                .font(.system(size: 14)).foregroundStyle(.white.opacity(0.45))
+                                .padding(.leading, 5)
+                                .allowsHitTesting(false)
+                        }
+                        editor($notes.draft)
+                    }
                 }
-                TextEditor(text: $notes.draft)
-                    .font(.system(size: 14))
-                    .foregroundStyle(.white)
-                    .scrollContentBackground(.hidden)
-                    .scrollIndicators(.never)
-                    .accessibilityLabel(tr("Nota rápida", "Quick note"))
-                    .focused($focused)
-                    // The island is key while open under the cursor: the cursor is in the note right away.
-                    .onAppear { focused = true }
-            }
-            .frame(height: 84)
+                .clipped()
             Rectangle().fill(.white.opacity(0.1)).frame(height: 0.5)
             HStack(spacing: 10) {
                 Text(statusText).font(.system(size: 11, weight: .medium))
@@ -79,6 +87,18 @@ struct QuickNotesWidget: View {
                     .lineLimit(2)
                     .accessibilityAddTraits(.updatesFrequently)
                 Spacer(minLength: 8)
+                Button(copied ? tr("Copiada", "Copied") : tr("Copiar", "Copy")) {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(notes.draft, forType: .string)
+                    model.lastChangeCount = NSPasteboard.general.changeCount // not a new Portapapeles entry
+                    copied = true
+                    Task { try? await Task.sleep(for: .seconds(1.2)); copied = false }
+                }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white.opacity(notes.draft.isEmpty ? 0.25 : 0.6))
+                    .disabled(notes.draft.isEmpty)
+                    .help(tr("Copiar toda la nota", "Copy the whole note"))
                 Button(tr("Borrar", "Clear")) { notes.draft = "" }
                     .buttonStyle(.plain)
                     .font(.system(size: 12, weight: .semibold))
@@ -97,6 +117,34 @@ struct QuickNotesWidget: View {
                 .help(tr("Guardar en Notas (⌘↩)", "Save to Notes (⌘↩)"))
             }
         }
+    }
+
+    private func editor(_ draft: Binding<String>) -> some View {
+        TextEditor(text: draft, selection: $selection)
+            .font(.system(size: 14))
+            .foregroundStyle(.white)
+            .scrollContentBackground(.hidden)
+            .scrollIndicators(.never)
+            .accessibilityLabel(tr("Nota rápida", "Quick note"))
+            .focused($focused)
+            // The island is key while open under the cursor: the cursor is in the note right away.
+            .onAppear { focused = true }
+            .onChange(of: draft.wrappedValue) { old, new in
+                if let list = NoteText.bullets(old: old, new: new) { apply(list) }
+            }
+            .onKeyPress(keys: [.return]) { press in // Return on a bullet line continues (or ends) the list
+                let text = draft.wrappedValue
+                guard press.modifiers.isEmpty, case let .selection(range)? = selection?.indices, range.isEmpty,
+                      let list = NoteText.newline(in: text, at: text.distance(from: text.startIndex, to: range.lowerBound))
+                else { return .ignored }
+                apply(list)
+                return .handled
+            }
+    }
+
+    private func apply(_ list: (text: String, cursor: Int)) {
+        model.notes.draft = list.text
+        selection = TextSelection(insertionPoint: list.text.index(list.text.startIndex, offsetBy: list.cursor))
     }
 
     private var statusText: String {

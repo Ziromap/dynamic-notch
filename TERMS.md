@@ -2,7 +2,7 @@
 
 # Dynamic Notch Terms of Use
 
-**Effective:** December 18, 2026 · **Last updated:** December 18, 2026 · [Versión en español](#terminos-de-uso)
+**Effective:** December 18, 2026 · **Last updated:** December 20, 2026 · [Versión en español](#terminos-de-uso)
 
 These terms are an agreement between you and the author of Dynamic Notch. Please read them carefully, especially sections 7, 10 and 11, which explain the risks of some features and the limits of the author's liability.
 
@@ -97,7 +97,9 @@ The app shows information from third-party services and lets you interact with t
 
 ## 9. Intellectual property and trademarks
 
-The author keeps the copyright to the app and the code, which are licensed as section 4 describes. The Dynamic Notch name and icon identify the official version and are reserved: they aren't licensed under MIT. If you distribute a modified version, use a different name and icon, and don't present it as made or endorsed by the author. You may say it's based on Dynamic Notch.
+The author keeps the copyright to the app and the code, which are licensed as section 4 describes. The Dynamic Notch name and icon identify the official version and are reserved: they aren't licensed under MIT. If you distribute a modified version, use a different name and icon, and don't present it as made or endorsed by the author.
+
+The MIT License requires every copy or substantial portion of the code to keep the copyright notice and the license text. In addition, we ask that any app or project based on Dynamic Notch give visible credit where people will see it, such as its README, About window or website, for example: "Based on [Dynamic Notch](https://github.com/Ziromap/dynamic-notch) by Jarov Dávila." This credit is a request, not an extra condition of the license.
 
 Dynamic Notch is not affiliated with or endorsed by Apple Inc. or Spotify. Mac, macOS, iPhone, AirPods, AirDrop, iCloud, Dynamic Island and Liquid Glass are trademarks of Apple Inc. Spotify is a trademark of Spotify AB. They're mentioned only to describe what the app works with.
 
@@ -171,7 +173,7 @@ For questions, problems or legal notices, open an issue on [GitHub Issues](https
 
 # Términos de uso de Dynamic Notch
 
-**Vigentes desde:** 18 de diciembre de 2026 · **Última actualización:** 18 de diciembre de 2026 · [English above](#terms-of-use)
+**Vigentes desde:** 18 de diciembre de 2026 · **Última actualización:** 20 de diciembre de 2026 · [English above](#terms-of-use)
 
 Estos términos son un acuerdo entre tú y el autor de Dynamic Notch. Léelos con atención: en particular las secciones 7, 10 y 11, que explican los riesgos de algunas funciones y los límites de la responsabilidad del autor.
 
@@ -266,7 +268,9 @@ La app muestra información de servicios de terceros y te permite interactuar co
 
 ## 9. Propiedad intelectual y marcas
 
-El autor conserva el copyright de la app y del código, que se licencian según la sección 4. El nombre Dynamic Notch y su ícono identifican la versión oficial y quedan reservados: no se licencian bajo MIT. Si distribuyes una versión modificada, usa otro nombre y otro ícono, y no la presentes como hecha o respaldada por el autor. Puedes mencionar que se basa en Dynamic Notch.
+El autor conserva el copyright de la app y del código, que se licencian según la sección 4. El nombre Dynamic Notch y su ícono identifican la versión oficial y quedan reservados: no se licencian bajo MIT. Si distribuyes una versión modificada, usa otro nombre y otro ícono, y no la presentes como hecha o respaldada por el autor.
+
+La licencia MIT exige que toda copia o parte sustancial del código conserve el aviso de copyright y el texto de la licencia. Además, pedimos que cualquier app o proyecto basado en Dynamic Notch dé crédito visible donde la gente lo vea, como su README, su ventana «Acerca de» o su web, por ejemplo: «Basada en [Dynamic Notch](https://github.com/Ziromap/dynamic-notch), de Jarov Dávila». Este crédito es una petición, no una condición más de la licencia.
 
 Dynamic Notch no está afiliada a Apple Inc. ni a Spotify, ni cuenta con su respaldo. Mac, macOS, iPhone, AirPods, AirDrop, iCloud, Dynamic Island y Liquid Glass son marcas de Apple Inc. Spotify es una marca de Spotify AB. Se mencionan solo para describir con qué funciona la app.
 

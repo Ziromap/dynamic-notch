@@ -90,7 +90,7 @@ The author shares your data with no one. The app only talks to these services, a
 |---|---|---|
 | Spotify | To download the artwork of the song playing in Spotify | Spotify's |
 | Apple (AirDrop, Notes and iCloud) | When you send files with AirDrop or save a note to Notes, which syncs it according to your iCloud account | Apple's |
-| ExchangeRate-API (open.er-api.com) | To download the day's exchange rates when you type a currency in the Tools calculator; the request carries no data of yours | ExchangeRate-API's |
+| ExchangeRate-API (open.er-api.com) | To download the day's exchange rates when you type a currency or a plain number in the Tools calculator (at most every 12 hours); the request carries no data of yours | ExchangeRate-API's |
 | GitHub | To look for new versions when the app opens and once a day (unless you turn it off), and when you click the buttons in **Settings › Privacy**, **Settings › About** or the version alert, which open pages in your browser | GitHub's |
 | Zoom, Google Meet, Microsoft Teams, Webex and other sites | Only if you click **Join** on a meeting; it opens in your browser or the meeting app | Each service's |
 
@@ -249,7 +249,7 @@ El autor no comparte tus datos con nadie. La app solo se comunica con estos serv
 |---|---|---|
 | Spotify | Para descargar la portada de la canción que suena en Spotify | La de Spotify |
 | Apple (AirDrop, Notas e iCloud) | Cuando envías archivos por AirDrop o guardas una nota en Notas, que la sincroniza según tu cuenta de iCloud | La de Apple |
-| ExchangeRate-API (open.er-api.com) | Para descargar las tasas de cambio del día cuando escribes una divisa en la calculadora de Herramientas; la consulta no lleva datos tuyos | La de ExchangeRate-API |
+| ExchangeRate-API (open.er-api.com) | Para descargar las tasas de cambio del día cuando escribes una divisa o un número solo en la calculadora de Herramientas (como mucho cada 12 horas); la consulta no lleva datos tuyos | La de ExchangeRate-API |
 | GitHub | Para buscar versiones nuevas al abrir la app y una vez al día (si no lo desactivas), y cuando pulsas los botones de **Ajustes › Privacidad**, **Ajustes › Acerca de** o del aviso de versión, que abren páginas en tu navegador | La de GitHub |
 | Zoom, Google Meet, Microsoft Teams, Webex y otros sitios | Solo si pulsas **Unirse** en una reunión; se abre en tu navegador o en la app de la reunión | La de cada servicio |
 

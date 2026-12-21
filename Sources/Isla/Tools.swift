@@ -42,7 +42,8 @@ final class ToolsModel {
     /// and leaves again.
     private(set) var holdsIsland = false
 
-    // Exchange rates, units per 1 USD. Fetched only when you type a currency, at most every 12 hours.
+    // Exchange rates, units per 1 USD. Fetched only when you type a currency or a plain number, at most
+    // every 12 hours.
     private(set) var rates = (UserDefaults.standard.dictionary(forKey: "fxRates") as? [String: Double]) ?? [:]
     /// When the source last updated them.
     private(set) var ratesDate = UserDefaults.standard.object(forKey: "fxDate") as? Date
@@ -69,7 +70,45 @@ final class ToolsModel {
         let places = rates[unit] != nil ? 100.0 : 10_000.0
         let rounded = (result.value * places).rounded() / places
         let value = abs(result.value) * places < 100 ? Double(String(format: "%.6g", result.value)) ?? result.value : rounded
-        return Calculator.format(value) + " " + unit
+        return rates[unit] != nil ? Self.money(Calculator.format(value), unit) : Calculator.format(value) + " " + unit
+    }
+
+    /// An amount the way it's written where you live: "$10" and "C$367.56" with a Nicaraguan region.
+    /// The code ("367.56 MXN") when the sign is ambiguous, as "$" is for pesos and dollars.
+    static func money(_ amount: String, _ code: String) -> String {
+        let local = Locale.current.currency?.identifier
+        let localSign = Locale.current.currencySymbol
+        let sign: String? = switch code {
+        case local where localSign != nil && localSign != code && (localSign != "$" || code == "USD"): localSign
+        case "USD" where localSign != "$" || local == "USD": "$"
+        case "EUR": "€"
+        default: nil
+        }
+        guard let sign else { return amount + " " + code }
+        return amount.hasPrefix("-") ? "-" + sign + amount.dropFirst() : sign + amount
+    }
+
+    /// A shown amount back as the calculator reads it, same digits: "C$367.56" → "367.56 NIO".
+    static func plain(_ shown: String, _ code: String) -> String {
+        let digits = shown.filter { $0.isNumber || $0 == "." || $0 == "-" || $0 == "e" || $0 == "+" }
+        return digits + " " + code
+    }
+
+    /// Whether the expression is a programmer's (hex, binary, octal or bitwise), so other bases matter.
+    var isBitwise: Bool {
+        let text = expression.lowercased()
+        return ["0x", "0b", "0o", "&", "|", "xor", "<<", ">>", "~"].contains { text.contains($0) }
+    }
+
+    /// Whether the expression uses angles, so degrees or radians matters.
+    var usesAngles: Bool {
+        ["sin", "cos", "tan"].contains { expression.lowercased().contains($0) }
+    }
+
+    /// Whether px, rem or em show (typed, or as a plain number's chips), so the rem size matters.
+    var usesRem: Bool {
+        let text = expression.lowercased()
+        return ["px", "rem", "em"].contains { text.contains($0) } || !isBitwise && result.map { $0.unit == nil } ?? false
     }
 
     /// The same result another way: px ⇄ rem, or a whole number in hex, binary and octal.
@@ -77,9 +116,27 @@ final class ToolsModel {
         switch result.unit {
         case "px": (try? calculator.evaluate("\(result.value)px to rem")).map(text(of:))
         case "rem", "em": (try? calculator.evaluate("\(result.value)rem to px")).map(text(of:))
-        case nil: Calculator.bases(result.value)?.joined(separator: "  ·  ")
+        case nil: isBitwise ? Calculator.bases(result.value)?.joined(separator: "  ·  ") : nil
         default: nil
         }
+    }
+
+    /// A plain number read other ways, short enough for a chip each: "10px = 0.625rem", "$10 = 367.56 NIO".
+    func conversions(of result: Calculator.Result) -> [String] {
+        guard result.unit == nil, !isBitwise else { return [] }
+        let n = Calculator.format(result.value)
+        let local = Locale.current.currency?.identifier ?? "EUR"
+        let other = local == "USD" ? "EUR" : local
+        func value(_ expression: String, places: Double) -> String? {
+            // Small values keep 3 significant digits instead of becoming 0 ("10 COP = $0.00251").
+            (try? calculator.evaluate(expression)).map { abs($0.value) * places < 100
+                ? Calculator.format(Double(String(format: "%.3g", $0.value)) ?? $0.value)
+                : Calculator.format(($0.value * places).rounded() / places) }
+        }
+        return [value("\(n)px to rem", places: 10_000).map { "\(n)px = \($0)rem" },
+                value("\(n)rem to px", places: 100).map { "\(n)rem = \($0)px" },
+                value("\(n) USD to \(other)", places: 100).map { "\(Self.money(n, "USD")) = \(Self.money($0, other))" },
+                value("\(n) \(other) to USD", places: 100).map { "\(Self.money(n, other)) = \(Self.money($0, "USD"))" }].compactMap { $0 }
     }
 
     /// = / Return: keeps the result as `ans` and in the history, and leaves it ready to keep calculating.
@@ -88,11 +145,13 @@ final class ToolsModel {
         let text = text(of: result)
         justCommitted = true
         answer = result.value
-        guard history.first?.expression != expression, expression != text else { return } // Return twice: once
+        // Kept as something the calculator reads back: "367.56 NIO", not "C$367.56".
+        let kept = result.unit.map { rates[$0] != nil ? Self.plain(text, $0) : text }
+            ?? Calculator.format(result.value)
+        guard history.first?.expression != expression, expression != kept else { return } // Return twice: once
         history.insert((expression, text), at: 0)
         if history.count > 20 { history.removeLast() }
-        answer = result.value
-        committedText = result.unit == nil ? Calculator.format(result.value) : text
+        committedText = kept
         expression = committedText
     }
 
@@ -119,7 +178,7 @@ final class ToolsModel {
     private func fetchRatesIfNeeded() {
         let old = ratesFetched.map { Date().timeIntervalSince($0) > 12 * 3600 } ?? true
         let retry = lastRatesAttempt.map { Date().timeIntervalSince($0) > 60 } ?? true // a failed try waits a minute
-        guard !fetchingRates, old, retry, mentionsCurrency() else { return }
+        guard !fetchingRates, old, retry, mentionsCurrency() || result?.unit == nil && result != nil else { return }
         fetchingRates = true
         lastRatesAttempt = Date()
         Task { [weak self] in
@@ -271,6 +330,7 @@ final class ToolsModel {
                 add(ColorCode(hex: hex)!, save: false)
             }
         } else {
+            if ProcessInfo.processInfo.environment["ISLA_TOOLS"] == "number" { expression = "10"; return } // saved rates only
             guard result else { return } // the examples
             for sample in ["1440px to rem", "0xFF & 0x3C", "200 + 15%"] {
                 expression = sample
@@ -356,15 +416,19 @@ private struct CalculatorPane: View {
                     results
                 }
                 Spacer(minLength: 0)
-                HStack(spacing: 9) {
-                    pill(tools.degrees ? "DEG" : "RAD") { tools.degrees.toggle() }
-                        .help(tr("Ángulos en grados o radianes", "Angles in degrees or radians"))
-                    pill("1rem = \(Calculator.format(tools.remBase))px") {
-                        let bases: [Double] = [16, 18, 20, 10, 12, 14]
-                        tools.remBase = bases[((bases.firstIndex(of: tools.remBase) ?? -1) + 1) % bases.count]
+                HStack(spacing: 9) { // only the settings that change the result in view
+                    if tools.usesAngles {
+                        pill(tools.degrees ? "DEG" : "RAD") { tools.degrees.toggle() }
+                            .help(tr("Ángulos en grados o radianes", "Angles in degrees or radians"))
                     }
-                    .help(tr("Tamaño base para rem y em", "Base size for rem and em"))
-                    pill("ans") { tools.key("ans") }
+                    if tools.usesRem {
+                        pill("1rem = \(Calculator.format(tools.remBase))px") {
+                            let bases: [Double] = [16, 18, 20, 10, 12, 14]
+                            tools.remBase = bases[((bases.firstIndex(of: tools.remBase) ?? -1) + 1) % bases.count]
+                        }
+                        .help(tr("Tamaño base para rem y em", "Base size for rem and em"))
+                    }
+                    if !tools.history.isEmpty { pill("ans") { tools.key("ans") } }
                     Spacer(minLength: 0)
                     Button { keypad.toggle() } label: {
                         Image(systemName: keypad ? "keyboard.chevron.compact.down" : "keyboard")
@@ -386,6 +450,20 @@ private struct CalculatorPane: View {
         }
         .frame(minHeight: 150)
         .animation(reduceMotion ? IslandMotion.reduced : .spring(response: 0.3, dampingFraction: 0.86), value: keypad)
+    }
+
+    private func chips(_ list: [String]) -> some View {
+        HStack(spacing: 6) {
+            ForEach(list, id: \.self) { line in
+                Button { tools.copy(String(line.split(separator: "=").last ?? "").trimmingCharacters(in: .whitespaces)) } label: {
+                    Text(line).font(.system(size: 11, design: .monospaced)).foregroundStyle(.white.opacity(0.7))
+                        .lineLimit(1).fixedSize().padding(.horizontal, 8).frame(height: 20)
+                        .background(.white.opacity(0.08), in: Capsule())
+                }
+                .buttonStyle(PressScale())
+                .help(tr("Copiar", "Copy"))
+            }
+        }
     }
 
     @ViewBuilder private var results: some View {
@@ -410,10 +488,26 @@ private struct CalculatorPane: View {
             }
             .font(.system(size: 10)).foregroundStyle(.white.opacity(0.45)).tint(.white.opacity(0.6))
         } else {
-            Text(result.flatMap(tools.extras(of:)) ?? " ")
-                .font(.system(size: 11, design: .monospaced)).foregroundStyle(.white.opacity(0.5))
-                .lineLimit(1).truncationMode(.middle)
-                .textSelection(.enabled)
+            if let result, case let list = tools.conversions(of: result), !list.isEmpty {
+                // One row when it fits; two (beside the keypad, or long numbers) when it doesn't.
+                ViewThatFits(in: .horizontal) {
+                    chips(list)
+                    VStack(alignment: .leading, spacing: 6) {
+                        chips(Array(list.prefix(2)))
+                        chips(Array(list.dropFirst(2)))
+                    }
+                }
+            }
+            if let extras = result.flatMap(tools.extras(of:)) {
+                Text(extras)
+                    .font(.system(size: 11, design: .monospaced)).foregroundStyle(.white.opacity(0.5))
+                    .lineLimit(1).truncationMode(.middle)
+                    .textSelection(.enabled)
+            }
+            if let result, tools.conversions(of: result).count > 2 { // ExchangeRate-API asks to be credited
+                Link(tr("Tasas: ExchangeRate-API", "Rates: ExchangeRate-API"), destination: URL(string: "https://www.exchangerate-api.com")!)
+                    .font(.system(size: 10)).tint(.white.opacity(0.45))
+            }
         }
         ForEach(Array(tools.history.prefix(3).enumerated()), id: \.offset) { _, entry in
             Button { tools.expression = entry.expression } label: {

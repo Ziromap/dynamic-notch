@@ -116,7 +116,7 @@ struct IslandView: View {
             .background(alignment: .top) {
                 if #available(macOS 26, *), let backdrop, model.expanded {
                     let panel = Self.panelSize(for: notch)
-                    Backdrop(theme: backdrop)
+                    Backdrop(theme: backdrop, island: size, notch: notch, opening: animation)
                         .frame(width: panel.width, height: panel.height)
                         .transition(.opacity.animation(.easeOut(duration: 0.25)))
                 }
@@ -327,7 +327,7 @@ private struct ExpandedContent: View {
                     case .timer: TimerWidget(model: model)
                     case .clipboard: ClipboardWidget(model: model)
                     case .shelf: ShelfWidget(model: model)
-                    case .notes: QuickNotesWidget(model: model)
+                    case .notes: QuickNotesWidget(model: model, room: model.heights.max - notch.height - IslandView.bodyTop - IslandView.bodyInset)
                     case .tools: ToolsWidget(tools: model.tools)
                     case .battery:
                         VStack(spacing: 6) {
@@ -347,7 +347,7 @@ private struct ExpandedContent: View {
                 .padding(.bottom, overflows ? 18 : 0)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .scrollDisabled(!overflows)
+            .scrollDisabled(!overflows && model.tab != .notes) // disabling reaches the note's own scroll view
             // Content that doesn't scroll may spill past its box (the cover's glow): the island's own shape
             // still clips at its edge.
             .scrollClipDisabled(!overflows)
@@ -438,26 +438,72 @@ private final class DroppedURLs: @unchecked Sendable {
 @available(macOS 26, *)
 private struct Backdrop: View {
     let theme: IslandTheme
+    let island: CGSize
+    let notch: CGSize
+    let opening: Animation
+    /// Mounted as the island opens: a new Animatable view has nothing to animate from, so the glass starts
+    /// at the notch's size and grows on the island's own spring (else it'd sit at full size, its edge
+    /// showing inside the island's outline on the bounce).
+    @State private var grown = false
 
     var body: some View {
-        SystemGlass(clear: theme == .glass)
+        SystemGlass(clear: theme == .glass, island: grown ? island : notch, notchHeight: notch.height)
             .allowsHitTesting(false)
+            .onAppear { withAnimation(opening) { grown = true } }
     }
 }
 
+/// The glass lights and bends what's behind it at its own edges, so it must end where the island ends:
+/// as big as the whole panel, its edges were cut off and only the flat blur of its middle showed (glass
+/// over colourful windows, near black over plain ones). The view stays panel-sized; the glass inside it
+/// takes the island's size on every frame of the spring (Animatable), so the two never drift apart.
 @available(macOS 26, *)
-private struct SystemGlass: NSViewRepresentable {
+private struct SystemGlass: NSViewRepresentable, @MainActor Animatable {
     let clear: Bool
+    var island: CGSize
+    let notchHeight: CGFloat
 
-    func makeNSView(context: Context) -> NSGlassEffectView {
-        let view = NSGlassEffectView()
-        view.appearance = NSAppearance(named: .darkAqua)
-        updateNSView(view, context: context)
-        return view
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(island.width, island.height) }
+        set { island = CGSize(width: newValue.first, height: newValue.second) }
     }
 
-    func updateNSView(_ view: NSGlassEffectView, context: Context) {
-        view.style = clear ? .clear : .regular
+    final class Holder: NSView {
+        let glass = NSGlassEffectView()
+        var island = CGSize.zero
+        var notchHeight: CGFloat = 0
+        override var isFlipped: Bool { true }
+        override func layout() { super.layout(); place() } // bounds are only known once laid out
+
+        /// The island's body, as IslandShape draws it: inside the ears, with its bottom corner radius.
+        /// The top corners sit above the window, so only the bottom ones show.
+        func place() {
+            let ear = IslandShape.ear(height: island.height, base: notchHeight)
+            let corner = max(0, min(10 + max(0, island.height - notchHeight) * 0.35, 34,
+                                    (island.width - 2 * ear) / 2, island.height / 2))
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            glass.frame = CGRect(x: (bounds.width - island.width) / 2 + ear, y: -corner,
+                                 width: max(0, island.width - 2 * ear), height: island.height + corner)
+            glass.cornerRadius = corner
+            CATransaction.commit()
+        }
     }
+
+    func makeNSView(context: Context) -> Holder {
+        let holder = Holder()
+        holder.glass.appearance = NSAppearance(named: .darkAqua)
+        holder.addSubview(holder.glass)
+        return holder
+    }
+
+    func updateNSView(_ holder: Holder, context: Context) {
+        holder.glass.style = clear ? .clear : .regular
+        holder.island = island
+        holder.notchHeight = notchHeight
+        holder.place()
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: Holder, context: Context) -> CGSize? { nil }
 }
 

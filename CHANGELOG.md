@@ -2,6 +2,15 @@
 
 English first; [en español más abajo](#espanol).
 
+## 0.19.1
+
+- **Fix: Liquid Glass.** The open island now shows the glass's real edge, with its highlights and lens, in both Blur and Glass themes. Before, the glass was larger than the island, so its edge was cut off and over plain backgrounds the island looked flat black.
+- **Fix:** typing in the calculator or the dates tool no longer closes the island; it closes once the pointer really leaves.
+- **Quick notes:** the note grows with what you write, up to the maximum height in Settings, then scrolls. A Copy button copies the whole note. "- " at the start of a line becomes a bullet, Return continues the list and Return on an empty bullet ends it.
+- **Calculator:** a plain number also shows px ↔ rem and dollars ↔ your currency, each one copyable. Amounts use your region's sign when it's unambiguous (C$, $, €). Settings pills and other bases only show when they apply.
+- Privacy policy: exchange rates are also fetched when you type a plain number (at most every 12 hours).
+- Terms: a request to credit Dynamic Notch visibly in projects based on it.
+
 ## 0.19
 
 - **Tools:** a new tab with four utilities.
@@ -59,6 +68,15 @@ English first; [en español más abajo](#espanol).
 <a id="espanol"></a>
 
 ## Español
+
+## 0.19.1
+
+- **Arreglo: Liquid Glass.** La isla abierta muestra ahora el borde real del cristal, con sus reflejos y su efecto de lente, en los temas Desenfoque y Cristal. Antes el cristal era más grande que la isla: su borde quedaba recortado y, sobre fondos lisos, la isla se veía negra y plana.
+- **Arreglo:** escribir en la calculadora o en la utilidad de fechas ya no cierra la isla; se cierra cuando el puntero sale de verdad.
+- **Notas rápidas:** la nota crece con lo que escribes, hasta la altura máxima de Ajustes, y luego hace scroll. Un botón Copiar copia la nota entera. «- » al principio de una línea se convierte en viñeta, Return continúa la lista y Return en una viñeta vacía la termina.
+- **Calculadora:** un número solo muestra también px ↔ rem y dólares ↔ tu moneda, cada uno para copiar. Las cantidades usan el signo de tu región cuando no es ambiguo (C$, $, €). Las píldoras de ajustes y las otras bases solo aparecen cuando aplican.
+- Política de privacidad: las tasas de cambio también se descargan al escribir un número solo (como mucho cada 12 horas).
+- Términos: se pide dar crédito visible a Dynamic Notch en los proyectos basados en ella.
 
 ## 0.19
 

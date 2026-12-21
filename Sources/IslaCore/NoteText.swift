@@ -23,3 +23,38 @@ public enum NoteText {
 }
 
 import Foundation
+
+extension NoteText {
+    static let bullet = "• "
+
+    /// "- " typed at the start of a line becomes "• ". Only a single typed character counts, so pasting
+    /// and deleting are left alone. Returns the new text and the cursor (in characters), or nil.
+    public static func bullets(old: String, new: String) -> (text: String, cursor: Int)? {
+        let before = Array(old), after = Array(new)
+        guard after.count == before.count + 1 else { return nil }
+        var at = zip(before, after).prefix { $0 == $1 }.count // where the character went in
+        while at > 0, after[at - 1] == after[at] { at -= 1 } // in a run it may have gone in first
+        let lineStart = after[..<at].lastIndex(of: "\n").map { $0 + 1 } ?? 0
+        guard after[at] == " ", String(after[lineStart..<at]) == "-" else { return nil }
+        var text = after
+        text.replaceSubrange(lineStart...at, with: bullet)
+        return (String(text), at + 1)
+    }
+
+    /// Return at `cursor` (in characters) on a bullet line: the next line gets a bullet, or, on an empty
+    /// bullet, the list ends and the line is left blank. nil when the line isn't a bullet.
+    public static func newline(in text: String, at cursor: Int) -> (text: String, cursor: Int)? {
+        var chars = Array(text)
+        guard cursor >= 0, cursor <= chars.count else { return nil }
+        let lineStart = chars[..<cursor].lastIndex(of: "\n").map { $0 + 1 } ?? 0
+        let lineEnd = chars[cursor...].firstIndex(of: "\n") ?? chars.count
+        let line = String(chars[lineStart..<cursor])
+        guard line.hasPrefix(bullet) else { return nil }
+        if line == bullet, lineEnd == cursor {
+            chars.removeSubrange(lineStart..<cursor)
+            return (String(chars), lineStart)
+        }
+        chars.insert(contentsOf: "\n" + bullet, at: cursor)
+        return (String(chars), cursor + 1 + bullet.count)
+    }
+}

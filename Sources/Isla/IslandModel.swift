@@ -74,6 +74,7 @@ enum IslandAlert: Equatable {
 final class IslandModel {
     var expanded = false {
         didSet {
+            if !expanded, !exitWatch.isEmpty { stopExitWatch(); hovering = false } // its exit came before
             // Click to open: closed under the pointer, it waits a little bigger again; open, it isn't "peeking".
             if expanded { peeking = false } else { userOpened = false; peeking = hovering && openOnClick && !hiddenForFullScreen }
             if !expanded, oldValue { // closing, not an already-closed island told again
@@ -521,8 +522,13 @@ final class IslandModel {
         if cursorInIsland() { hover(true) } else { hovering = false } // hover(true) also ends the hold
     }
 
-    func hover(_ inside: Bool) {
+    func hover(_ inside: Bool, force: Bool = false) {
         if !inside && menuOpen { return } // the pointer went into the menu, not away
+        stopExitWatch()
+        // An exit with the pointer still on the island isn't one: typing hides the cursor and the island
+        // resizes as you type (Herramientas), and either can end SwiftUI's hover. No exit comes later
+        // for a pointer it already thinks left, so the next mouse moves say when it really goes.
+        if !inside, !force, expanded, hovering, cursorInIsland() { return watchForExit() }
         hovering = inside
         hoverTask?.cancel()
         if inside { tools.pointerEntered() }
@@ -548,6 +554,29 @@ final class IslandModel {
             self.onHoverExpandedChange?(true)
         }
     }
+
+    @ObservationIgnored private var exitWatch: [Any] = []
+
+    /// Mouse-move monitors, only from a swallowed exit until the pointer leaves: nothing runs while it rests.
+    private func watchForExit() {
+        let check = { [weak self] in
+            guard let self, !self.exitWatch.isEmpty, !self.cursorInIsland() else { return }
+            self.hover(false)
+        }
+        let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .leftMouseUp]
+        exitWatch = [NSEvent.addGlobalMonitorForEvents(matching: moves) { _ in MainActor.assumeIsolated { check() } },
+                     NSEvent.addLocalMonitorForEvents(matching: moves) { event in check(); return event }]
+            .compactMap { $0 }
+        onExitWatch?(true) // the key island then gets every move over it, not only inside its hover area
+    }
+
+    private func stopExitWatch() {
+        guard !exitWatch.isEmpty else { return }
+        exitWatch.forEach(NSEvent.removeMonitor)
+        exitWatch = []
+        onExitWatch?(false)
+    }
+    @ObservationIgnored var onExitWatch: ((Bool) -> Void)?
 
     /// A click on the closed island: opens it, with a tap on the trackpad.
     func click() {
@@ -643,7 +672,7 @@ final class IslandModel {
     }
 
     /// The view was replaced (screen change) without an exit event; reset hover so nothing stays stuck open.
-    func resetHover() { if hovering { hover(false) } }
+    func resetHover() { if hovering { hover(false, force: true) } }
 
     // MARK: Alerts and notices
 
