@@ -28,3 +28,11 @@ import Testing
     #expect(!Shelf.isGone(onDrive) { _ in false }) // drive not mounted: keep it
     #expect(Shelf.isGone(onDrive) { $0 == "/Volumes/Backup" }) // drive mounted, file missing: gone
 }
+
+@Test func shiftClickRange() {
+    var shelf = Shelf()
+    let files = ["a", "b", "c", "d"].map { URL(fileURLWithPath: "/tmp/\($0)") }
+    shelf.add(files) // kept in this order
+    #expect(shelf.range(from: files[3], to: files[1]) == Array(files[1...3]))
+    #expect(shelf.range(from: URL(fileURLWithPath: "/tmp/gone"), to: files[0]) == [files[0]])
+}

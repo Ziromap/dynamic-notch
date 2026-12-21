@@ -1,5 +1,6 @@
 import IslaCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 // MARK: - Compact live activity (beside the notch)
 
@@ -962,15 +963,99 @@ struct ToolButton: View {
 
 // MARK: - Shelf
 
-struct ShelfTools: View {
+/// Under the shelved files: what you can do with the selection, or how to make one.
+struct ShelfBar: View {
     let shelf: ShelfModel
+    let tip: Bool
+    static let height: CGFloat = 32 // its row and the gap above
 
     var body: some View {
-        HStack(spacing: 6) {
-            ToolButton(icon: "dot.radiowaves.up.forward", label: tr("Enviar todo por AirDrop", "Send All with AirDrop")) { shelf.airDrop(shelf.shelf.items) }
-            ToolButton(icon: "trash.fill", label: tr("Vaciar el estante", "Clear Shelf")) { shelf.clear() }
+        HStack(spacing: 12) {
+            status
+            Spacer(minLength: 8)
+            // Every action is here, for the selection: one place, so nothing is offered twice.
+            if shelf.selected.isEmpty {
+                textButton(tr("Vaciar", "Clear")) { shelf.clear() }
+                    .help(tr("Quitar todo del estante; tus archivos no se tocan y las copias convertidas van a la Papelera",
+                             "Remove everything from the Shelf; your files are left alone and converted copies go to the Trash"))
+                textButton(tr("Seleccionar todo", "Select All")) { shelf.selectAll() }
+                    .help(tr("Seleccionar todo (⌘A)", "Select All (⌘A)"))
+            } else {
+                textButton(tr("Quitar", "Remove")) { shelf.removeSelected() }
+                    .help(tr("Quitar la selección del estante; tus archivos no se tocan y las copias convertidas van a la Papelera",
+                             "Remove the selection from the Shelf; your files are left alone and converted copies go to the Trash"))
+                convert
+                textButton(tr("Deseleccionar", "Deselect")) { shelf.selected = [] }
+                // The main action: what the Shelf is for, getting files somewhere else.
+                Button { shelf.airDrop(shelf.selection) } label: {
+                    Label("AirDrop", systemImage: "dot.radiowaves.up.forward")
+                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(.black)
+                        .padding(.horizontal, 11).frame(height: 24)
+                        .background(.white.opacity(0.95), in: Capsule())
+                }
+                .buttonStyle(PressScale())
+                .help(tr("Enviar la selección por AirDrop", "Send the selection with AirDrop"))
+            }
         }
-        .disabled(shelf.shelf.items.isEmpty)
+        .frame(height: 24)
+        .padding(.top, 8)
+    }
+
+    @ViewBuilder private var status: some View {
+        let text: String? = if let batch = shelf.batch {
+            tr("Convirtiendo \(min(batch.done + 1, batch.total)) de \(batch.total)…", "Converting \(min(batch.done + 1, batch.total)) of \(batch.total)…")
+        } else if let note = shelf.note {
+            note
+        } else if !shelf.selected.isEmpty {
+            shelf.selected.count == 1 ? tr("1 seleccionado", "1 selected")
+                : tr("\(shelf.selected.count) seleccionados", "\(shelf.selected.count) selected")
+        } else if tip {
+            tr("Haz clic para seleccionar · ⋯ para más opciones", "Click to select · ⋯ for more options")
+        } else { nil }
+        if let text {
+            Text(text).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
+                .contentTransition(.numericText())
+        }
+    }
+
+    /// The formats every kind in the selection can take, grouped by kind.
+    @ViewBuilder private var convert: some View {
+        let options = FileConversion.batchOptions(for: shelf.selection.map(\.pathExtension))
+        if !options.isEmpty {
+            Menu {
+                ForEach(options, id: \.kind) { group in
+                    Section(title(group.kind)) {
+                        ForEach(group.targets, id: \.self) { ext in
+                            Button(tr("\(title(group.kind)) a \(ext.uppercased())", "\(title(group.kind)) to \(ext.uppercased())")) {
+                                shelf.convertSelected(group.kind, to: ext)
+                            }
+                        }
+                    }
+                }
+            } label: {
+                Text(tr("Convertir", "Convert"))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white.opacity(shelf.batch == nil ? 0.6 : 0.25))
+            }
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+            .disabled(shelf.batch != nil)
+            .help(tr("Convertir la selección a otro formato; los originales no se tocan", "Convert the selection to another format; the originals are left alone"))
+        }
+    }
+
+    private func textButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .buttonStyle(.plain)
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(.white.opacity(0.6))
+    }
+
+    private func title(_ kind: FileConversion.Kind) -> String {
+        switch kind {
+        case .images: tr("Imágenes", "Images")
+        case .videos: tr("Vídeos", "Videos")
+        case .audio: tr("Audio", "Audio")
+        }
     }
 }
 
@@ -1008,7 +1093,13 @@ struct DropZones: View {
 
 struct ShelfWidget: View {
     let model: IslandModel
+    /// The island's tallest content: past it the files scroll and the bar below them stays in view.
+    let room: CGFloat
+    @State private var gridHeight: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The first time, a line saying files can be selected; gone once you select one.
+    @AppStorage("shelfTipSeen") private var tipSeen = false
+    @AppStorage("shelfList") private var list = false
     private var shelf: ShelfModel { model.shelf }
 
     var body: some View {
@@ -1021,86 +1112,181 @@ struct ShelfWidget: View {
                 }
                 .foregroundStyle(.white.opacity(0.45))
             } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 78), spacing: 8)], spacing: 8) {
+                VStack(spacing: 0) {
+                ScrollView(.vertical, showsIndicators: false) {
+                LazyVGrid(columns: list ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 78), spacing: 8)],
+                          spacing: list ? 4 : 8) {
                     ForEach(shelf.shelf.items, id: \.self) { url in
-                        ShelfTile(url: url, thumbnail: shelf.thumbnails[url], model: model)
+                        ShelfTile(url: url, thumbnail: shelf.thumbnails[url], model: model, list: list)
                             .transition(.scale(scale: 0.8).combined(with: .opacity))
                     }
                 }
                 .animation(reduceMotion ? IslandMotion.reduced : .spring(response: 0.3, dampingFraction: 0.85),
                            value: shelf.shelf.items)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { gridHeight = $0 }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(height: gridHeight == 0 ? nil : min(gridHeight, max(80, room - ShelfBar.height))) // unmeasured: its own height
+                ShelfBar(shelf: shelf, tip: !tipSeen)
+                }
             }
         }
         .onAppear { shelf.prune() }
+        .onChange(of: shelf.selected.isEmpty) { _, empty in if !empty { tipSeen = true } }
     }
 }
 
-/// A shelved file: drag it out to any app (always as a copy); the × (on hover) takes it off the shelf,
-/// leaving the file itself alone; right-click for more.
+/// A shelved file: a click selects it (⇧ for a range), a double click opens it; drag it out to any app
+/// (always as a copy, with the rest of the selection if it's selected); ⋯ (on hover) or right-click for more.
 struct ShelfTile: View {
     let url: URL
     let thumbnail: NSImage?
     let model: IslandModel
+    /// A row with the whole name and the file's kind, instead of an icon over a name cut to two lines.
+    var list = false
     @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var shelf: ShelfModel { model.shelf }
+    private var selected: Bool { shelf.selected.contains(url) }
+    @State private var pressed = false
+
+    private var icon: some View {
+        Group {
+            if let thumbnail { Image(nsImage: thumbnail).resizable().scaledToFit() }
+            else { Image(systemName: "doc.fill").font(.system(size: list ? 16 : 26)).foregroundStyle(.white.opacity(0.5)) }
+        }
+        .frame(width: list ? 28 : 48, height: list ? 28 : 48)
+        .overlay { if shelf.converting.contains(url) { ProgressView().controlSize(.small) } }
+    }
 
     var body: some View {
-        VStack(spacing: 4) {
-            Group {
-                if let thumbnail { Image(nsImage: thumbnail).resizable().scaledToFit() }
-                else { Image(systemName: "doc.fill").font(.system(size: 26)).foregroundStyle(.white.opacity(0.5)) }
+        Group {
+            if list {
+                HStack(spacing: 10) {
+                    icon
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(url.lastPathComponent)
+                            .font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.9))
+                            .lineLimit(1).truncationMode(.middle) // the extension always shows
+                        Text(UTType(filenameExtension: url.pathExtension)?.localizedDescription ?? tr("Archivo", "File"))
+                            .font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.45))
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 44) // room for ⋯ and ✕
+                }
+                .padding(.leading, 22) // past the ✓
+                .padding(.vertical, 5)
+            } else {
+                VStack(spacing: 4) {
+                    icon
+                    Text(url.lastPathComponent)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.8))
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
+                        .frame(height: 26, alignment: .top)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
             }
-            .frame(width: 48, height: 48)
-            .overlay { if model.shelf.converting.contains(url) { ProgressView().controlSize(.small) } }
-            Text(url.lastPathComponent)
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(.white.opacity(0.8))
-                .lineLimit(2)
-                .multilineTextAlignment(.center)
-                .frame(height: 26, alignment: .top)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 6)
-        .background(.white.opacity(hovering ? 0.12 : 0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(.white.opacity(selected ? 0.2 : hovering ? 0.12 : 0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
-            FileDragSource(url: url, image: thumbnail ?? NSWorkspace.shared.icon(forFile: url.path), menu: menu,
+            if selected {
+                RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.55), lineWidth: 1.5)
+            }
+        }
+        .overlay {
+            FileDragSource(url: url, files: selected ? shelf.selection : [url],
+                           image: thumbnail ?? NSWorkspace.shared.icon(forFile: url.path),
+                           actions: actions, conversions: conversions, remove: removal,
+                           onClick: { range, count in
+                               // The double click's first click toggled it: undone, so opening leaves the selection as it was.
+                               if count == 2 { shelf.click(url, range: false); NSWorkspace.shared.open(url) }
+                               else if count == 1 { shelf.click(url, range: range) }
+                           },
+                           onPress: { pressed = $0 },
                            onStart: { model.draggingOut = true }, onEnd: { model.dragOutEnded() })
         }
-        .overlay(alignment: .topTrailing) {
+        .overlay(alignment: list ? .leading : .topLeading) {
+            if selected {
+                Image(systemName: "checkmark.circle.fill").font(.system(size: 14))
+                    .symbolRenderingMode(.palette).foregroundStyle(.black, .white)
+                    .padding(4)
+                    .allowsHitTesting(false)
+            }
+        }
+        .overlay(alignment: list ? .trailing : .topTrailing) {
             if hovering {
-                Button { model.shelf.remove(url) } label: {
-                    Image(systemName: "xmark.circle.fill").font(.system(size: 14))
-                        .symbolRenderingMode(.palette).foregroundStyle(.black, .white.opacity(0.8))
+                HStack(spacing: 2) {
+                    // An AppKit menu, not SwiftUI's: this button goes away as the pointer moves into the menu,
+                    // and a SwiftUI menu's items would go with it, doing nothing when picked.
+                    Button {
+                        ShelfMenu.make(actions: actions, conversions: conversions, remove: removal)
+                            .popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+                    } label: {
+                        Image(systemName: "ellipsis.circle.fill").font(.system(size: 14))
+                            .symbolRenderingMode(.palette).foregroundStyle(.black, .white.opacity(0.8))
+                    }
+                    .buttonStyle(PressScale())
+                    .help(tr("Más opciones", "More options"))
+                    .accessibilityLabel(tr("Más opciones para \(url.lastPathComponent)", "More options for \(url.lastPathComponent)"))
+                    Button(action: removal.1) {
+                        Image(systemName: "xmark.circle.fill").font(.system(size: 14))
+                            .symbolRenderingMode(.palette).foregroundStyle(.black, .white.opacity(0.8))
+                    }
+                    .buttonStyle(PressScale())
+                    .accessibilityLabel(tr("Quitar \(url.lastPathComponent) del estante", "Remove \(url.lastPathComponent) from the Shelf"))
                 }
-                .buttonStyle(PressScale())
-                .accessibilityLabel(tr("Quitar \(url.lastPathComponent) del estante", "Remove \(url.lastPathComponent) from the Shelf"))
                 .padding(4)
             }
         }
+        // Like the buttons: it gives a little the instant it's pressed, and springs back.
+        .scaleEffect(pressed && !reduceMotion ? 0.95 : 1)
+        .animation(.spring(response: 0.2, dampingFraction: 0.6), value: pressed)
         .onHover { hovering = $0 }
         .help(url.path)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(url.lastPathComponent)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityAction(named: selected ? tr("Deseleccionar", "Deselect") : tr("Seleccionar", "Select")) { shelf.click(url, range: false) }
         .accessibilityAction(named: tr("Abrir", "Open")) { NSWorkspace.shared.open(url) }
-        .accessibilityAction(named: tr("Quitar del estante", "Remove from Shelf")) { model.shelf.remove(url) }
+        .accessibilityAction(named: tr("Quitar del estante", "Remove from Shelf")) { shelf.remove(url) }
+        .accessibilityActions {
+            ForEach(conversions.indices, id: \.self) { i in
+                Button(tr("Convertir a \(conversions[i].0)", "Convert to \(conversions[i].0)"), action: conversions[i].1)
+            }
+        }
     }
 
-    private var menu: [(String, () -> Void)] {
+    private var actions: [(String, () -> Void)] {
         [(tr("Abrir", "Open"), { NSWorkspace.shared.open(url) }),
          (tr("Mostrar en Finder", "Show in Finder"), { NSWorkspace.shared.activateFileViewerSelecting([url]) }),
-         (tr("Enviar por AirDrop", "Send with AirDrop"), { model.shelf.airDrop([url]) })]
-        + FileConversion.targets(for: url.pathExtension).map { ext in
-            (tr("Convertir a \(ext.uppercased())", "Convert to \(ext.uppercased())"), { model.shelf.convert(url, to: ext) })
-        }
-        + [(tr("Quitar del estante", "Remove from Shelf"), { model.shelf.remove(url) })]
+         (tr("Enviar por AirDrop", "Send with AirDrop"), { shelf.airDrop([url]) })]
     }
+
+    private var conversions: [(String, () -> Void)] {
+        FileConversion.targets(for: url.pathExtension).map { ext in (ext.uppercased(), { shelf.convert(url, to: ext) }) }
+    }
+
+    private var removal: (String, () -> Void) { (tr("Quitar del estante", "Remove from Shelf"), { shelf.remove(url) }) }
 }
 
 /// AppKit drag source for a shelved file. SwiftUI's drags can't be limited, and Finder could then *move*
 /// the user's file (or the Dock's Trash delete it); this one only ever offers a copy, and says when it ends.
 struct FileDragSource: NSViewRepresentable {
     let url: URL
+    /// What a drag takes: this file, or the whole selection when it's part of it.
+    let files: [URL]
     let image: NSImage
-    let menu: [(String, () -> Void)]
+    let actions: [(String, () -> Void)]
+    let conversions: [(String, () -> Void)]
+    let remove: (String, () -> Void)
+    /// A click without a drag: whether ⇧ was down, and the click count.
+    let onClick: (Bool, Int) -> Void
+    /// Pressed down, then released (or turned into a drag).
+    let onPress: (Bool) -> Void
     let onStart: () -> Void
     let onEnd: () -> Void
 
@@ -1108,8 +1294,13 @@ struct FileDragSource: NSViewRepresentable {
 
     func updateNSView(_ view: DragSourceView, context: Context) {
         view.url = url
+        view.files = files
         view.image = image
-        view.actions = menu
+        view.actions = actions
+        view.conversions = conversions
+        view.remove = remove
+        view.onClick = onClick
+        view.onPress = onPress
         view.onStart = onStart
         view.onEnd = onEnd
     }
@@ -1117,25 +1308,44 @@ struct FileDragSource: NSViewRepresentable {
 
 final class DragSourceView: NSView, NSDraggingSource {
     var url: URL?
+    var files: [URL] = []
     var image: NSImage?
     var actions: [(String, () -> Void)] = []
+    var conversions: [(String, () -> Void)] = []
+    var remove: (String, () -> Void)?
+    var onClick: ((Bool, Int) -> Void)?
+    var onPress: ((Bool) -> Void)?
     var onStart: (() -> Void)?
     var onEnd: (() -> Void)?
     private var downAt: NSPoint?
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override func mouseDown(with event: NSEvent) { downAt = event.locationInWindow }
+    override func mouseDown(with event: NSEvent) { downAt = event.locationInWindow; onPress?(true) }
+
+    override func mouseUp(with event: NSEvent) {
+        onPress?(false)
+        guard downAt != nil else { return } // it was a drag
+        downAt = nil
+        onClick?(event.modifierFlags.contains(.shift), event.clickCount)
+    }
 
     override func mouseDragged(with event: NSEvent) {
         guard let start = downAt, let url,
               hypot(event.locationInWindow.x - start.x, event.locationInWindow.y - start.y) > 3 else { return }
         downAt = nil
-        let item = NSDraggingItem(pasteboardWriter: url as NSURL)
+        onPress?(false)
         let side: CGFloat = 48
-        item.setDraggingFrame(NSRect(x: bounds.midX - side / 2, y: bounds.midY - side / 2, width: side, height: side),
-                              contents: image)
+        // The selection fans out a little behind the file you grabbed.
+        let items = (files.isEmpty ? [url] : [url] + files.filter { $0 != url }).enumerated().map { i, file in
+            let item = NSDraggingItem(pasteboardWriter: file as NSURL)
+            let offset = CGFloat(min(i, 4)) * 4
+            item.setDraggingFrame(NSRect(x: bounds.midX - side / 2 + offset, y: bounds.midY - side / 2 - offset,
+                                         width: side, height: side),
+                                  contents: i == 0 ? image : NSWorkspace.shared.icon(forFile: file.path))
+            return item
+        }
         onStart?()
-        beginDraggingSession(with: [item], event: event, source: self)
+        beginDraggingSession(with: items, event: event, source: self)
     }
 
     func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
@@ -1146,19 +1356,39 @@ final class DragSourceView: NSView, NSDraggingSource {
         onEnd?()
     }
 
-    override func menu(for event: NSEvent) -> NSMenu? {
+    override func menu(for event: NSEvent) -> NSMenu? { ShelfMenu.make(actions: actions, conversions: conversions, remove: remove) }
+}
+
+/// A shelved file's menu, for the right click and the ⋯ button alike. Each item keeps its own action,
+/// so it still runs after the button that opened the menu is gone (the pointer left the file for the menu).
+enum ShelfMenu {
+    private final class Item: NSMenuItem {
+        var run: () -> Void = {}
+        @objc func fire(_ sender: Any?) { run() }
+    }
+
+    static func make(actions: [(String, () -> Void)], conversions: [(String, () -> Void)], remove: (String, () -> Void)?) -> NSMenu {
+        func entry(_ action: (String, () -> Void)) -> NSMenuItem {
+            let item = Item(title: action.0, action: #selector(Item.fire(_:)), keyEquivalent: "")
+            item.target = item
+            item.run = action.1
+            return item
+        }
         let menu = NSMenu()
-        for (index, action) in actions.enumerated() {
-            if index == actions.count - 1 { menu.addItem(.separator()) }
-            let item = NSMenuItem(title: action.0, action: #selector(run(_:)), keyEquivalent: "")
-            item.target = self
-            item.tag = index
+        for action in actions { menu.addItem(entry(action)) }
+        if !conversions.isEmpty {
+            let sub = NSMenu()
+            for action in conversions { sub.addItem(entry(action)) }
+            let item = NSMenuItem(title: tr("Convertir a", "Convert to"), action: nil, keyEquivalent: "")
+            item.submenu = sub
             menu.addItem(item)
+        }
+        if let remove {
+            menu.addItem(.separator())
+            menu.addItem(entry(remove))
         }
         return menu
     }
-
-    @objc private func run(_ item: NSMenuItem) { actions[item.tag].1() }
 }
 
 // MARK: - Calendar

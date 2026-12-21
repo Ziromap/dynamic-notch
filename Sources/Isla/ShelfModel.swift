@@ -17,6 +17,17 @@ final class ShelfModel {
     var converting: Set<URL> = []
     /// Output names taken by conversions still running, so two at once never pick the same one.
     @ObservationIgnored var reserved: Set<URL> = []
+    /// Files picked with a click, for the actions in the tab's top bar. Forgotten when the tab closes.
+    var selected: Set<URL> = []
+    /// Where a ⇧-click range starts: the last file clicked.
+    @ObservationIgnored private var anchor: URL?
+    /// A conversion of several files: how many are done, of how many.
+    private(set) var batch: (done: Int, total: Int)?
+    /// Converting something: the island stays open to show it. `onIdle` says when that's over.
+    var busy: Bool { batch != nil || !converting.isEmpty }
+    @ObservationIgnored var onIdle: (() -> Void)?
+    /// A short line in the top bar after a batch, such as files that were already in that format.
+    private(set) var note: String?
 
     private static let key = "shelfPaths"
 
@@ -32,6 +43,20 @@ final class ShelfModel {
         save()
         loadThumbnails()
     }
+
+    /// A click toggles a file; ⇧-click adds every file from the last one clicked.
+    func click(_ url: URL, range: Bool) {
+        if range, let anchor { selected.formUnion(shelf.range(from: anchor, to: url)) }
+        else if selected.remove(url) == nil { selected.insert(url) }
+        anchor = url
+    }
+
+    func selectAll() { selected = Set(shelf.items) }
+
+    /// The selection in shelf order.
+    var selection: [URL] { shelf.items.filter(selected.contains) }
+
+    func removeSelected() { selection.forEach(remove) }
 
     func remove(_ url: URL) {
         shelf.remove(url); save()
@@ -77,6 +102,7 @@ final class ShelfModel {
 
     private func save() {
         UserDefaults.standard.set(shelf.items.map(\.path), forKey: Self.key)
+        selected.formIntersection(shelf.items)
         thumbnails = thumbnails.filter { shelf.items.contains($0.key) }
     }
 
@@ -127,8 +153,43 @@ extension ShelfModel {
 
     /// Makes a copy of `url` in another format and shelves it. The original stays as it is, and the copy never
     /// replaces another file: names in use or being written are skipped.
-    func convert(_ url: URL, to ext: String) {
-        guard !converting.contains(url) else { return }
+    func convert(_ url: URL, to ext: String) { Task { await convertNow(url, to: ext) } }
+
+    /// Converts the selected files of one kind, one after another so a pile of videos doesn't swamp the Mac.
+    /// Files already in that format are left alone and counted in the note.
+    func convertSelected(_ kind: FileConversion.Kind, to ext: String) {
+        guard batch == nil else { return }
+        let ofKind = selection.filter { FileConversion.kind(of: $0.pathExtension) == kind }
+        let files = ofKind.filter { FileConversion.targets(for: $0.pathExtension).contains(ext) && !converting.contains($0) }
+        let skipped = ofKind.filter { !FileConversion.targets(for: $0.pathExtension).contains(ext) }.count
+        guard !files.isEmpty else { return }
+        batch = (0, files.count)
+        Task {
+            var failed = 0
+            for file in files {
+                if await !convertNow(file, to: ext, quiet: true) { failed += 1 }
+                batch?.done += 1
+            }
+            batch = nil
+            onIdle?()
+            var parts: [String] = []
+            if skipped > 0 { parts.append(tr("\(skipped) ya en \(ext.uppercased())", "\(skipped) already \(ext.uppercased())")) }
+            if failed > 0 { parts.append(tr("\(failed) sin convertir", "\(failed) not converted")) }
+            if !parts.isEmpty { show(parts.joined(separator: " · ")) }
+        }
+    }
+
+    private func show(_ text: String) {
+        note = text
+        Task {
+            try? await Task.sleep(for: .seconds(4))
+            if note == text { note = nil }
+        }
+    }
+
+    @discardableResult
+    func convertNow(_ url: URL, to ext: String, quiet: Bool = false) async -> Bool {
+        guard !converting.contains(url) else { return false }
         let fm = FileManager.default
         try? fm.createDirectory(at: Self.conversions, withIntermediateDirectories: true)
         let out = FileConversion.output(for: url, as: ext, in: Self.conversions) {
@@ -136,18 +197,18 @@ extension ShelfModel {
         }
         converting.insert(url)
         reserved.insert(out)
-        Task {
-            let done: Bool
-            if FileConversion.images.contains(url.pathExtension.lowercased()) {
-                done = await Task.detached(priority: .userInitiated) { Self.image(url, to: out, as: ext) }.value
-            } else {
-                done = await Self.media(url, to: out, as: ext)
-            }
-            if !done { try? fm.removeItem(at: out) } // nothing half-written left behind
-            converting.remove(url)
-            reserved.remove(out)
-            if done { add([out]) } else { NSSound.beep() }
+        let done: Bool
+        if FileConversion.images.contains(url.pathExtension.lowercased()) {
+            done = await Task.detached(priority: .userInitiated) { Self.image(url, to: out, as: ext) }.value
+        } else {
+            done = await Self.media(url, to: out, as: ext)
         }
+        if !done { try? fm.removeItem(at: out) } // nothing half-written left behind
+        converting.remove(url)
+        reserved.remove(out)
+        if done { add([out]) } else if !quiet { NSSound.beep() } // a batch says it in its note instead
+        if !busy { onIdle?() }
+        return done
     }
 
     // shortcut: JPEG and HEIC have no transparency, so a see-through PNG comes out on black; flatten on white if asked.

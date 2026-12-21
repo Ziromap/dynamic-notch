@@ -271,6 +271,8 @@ extension AnyTransition {
 // MARK: - Expanded
 
 private struct ExpandedContent: View {
+    /// The Shelf as a list: whole names and kinds, where the icons cut long names short.
+    @AppStorage("shelfList") private var shelfList = false
     let model: IslandModel
     let notch: CGSize
     /// The floating card's lower tab row (IslandView.floatDrop): less room for what grows to the maximum.
@@ -334,12 +336,16 @@ private struct ExpandedContent: View {
                     if model.alert == nil, model.drop == nil {
                         switch model.tab {
                         case .clipboard: ClipboardTools(model: model)
+                        case .shelf where !model.shelf.shelf.items.isEmpty:
+                            ToolButton(icon: shelfList ? "square.grid.2x2" : "list.bullet",
+                                       label: shelfList ? tr("Ver como iconos", "View as Icons") : tr("Ver como lista", "View as List")) {
+                                withAnimation(.spring(response: 0.35, dampingFraction: 1)) { shelfList.toggle() }
+                            }
                         case .battery:
                             ToolButton(icon: model.arrangingSections ? "checkmark" : "arrow.up.arrow.down",
                                        label: model.arrangingSections ? tr("Listo", "Done") : tr("Ordenar secciones", "Arrange sections")) {
                                 withAnimation(.spring(response: 0.35, dampingFraction: 1)) { model.arrangingSections.toggle() }
                             }
-                        case .shelf: ShelfTools(shelf: model.shelf)
                         case .music where model.media.nowPlaying != nil:
                             // Lyrics show in the classic player: asking for the covers puts the lyrics away.
                             let covers = model.coverFlow && !model.lyrics
@@ -383,7 +389,7 @@ private struct ExpandedContent: View {
                     case .stopwatch: StopwatchWidget(model: model)
                     case .timer: TimerWidget(model: model)
                     case .clipboard: ClipboardWidget(model: model)
-                    case .shelf: ShelfWidget(model: model)
+                    case .shelf: ShelfWidget(model: model, room: model.heights.max - notch.height - IslandView.bodyTop - IslandView.bodyInset - floatDrop)
                     case .notes: QuickNotesWidget(model: model, room: model.heights.max - notch.height - IslandView.bodyTop - IslandView.bodyInset)
                     case .tools: ToolsWidget(tools: model.tools)
                     case .battery:
@@ -424,7 +430,7 @@ private struct ExpandedContent: View {
                 .padding(.bottom, overflows ? 18 : 0)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .scrollDisabled(!overflows && model.tab != .notes) // disabling reaches the note's own scroll view
+            .scrollDisabled(!overflows && model.tab != .notes && model.tab != .shelf) // disabling reaches the note's and Shelf's own scroll views
             // Content that doesn't scroll may spill past its box (the cover's glow): the island's own shape
             // still clips at its edge.
             .scrollClipDisabled(!overflows)

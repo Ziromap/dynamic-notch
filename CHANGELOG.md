@@ -2,6 +2,15 @@
 
 English first; [en español más abajo](#espanol).
 
+## 0.21
+
+- **Shelf, select several files:** click to select (⇧-click for a range, ⌘A for all), double-click to open. A bar under the files sends the selection with AirDrop, converts it, removes it or deselects it. Dragging a selected file takes the whole selection.
+- **Batch conversion:** convert the selection in one go, one file at a time with "Converting 2 of 5…". The copies appear on the Shelf; files already in that format are skipped and noted. The island stays open while it converts.
+- **⋯ on each file** (on hover): open, show in Finder, AirDrop, convert to… and remove, the same as right-click.
+- **List view:** a button at the top right switches the Shelf between icons and a list with whole names and the kind of file.
+- Files give a little when pressed, like the buttons.
+- **Fix:** picking an item in a menu with the pointer outside the island no longer closes it before the item runs.
+
 ## 0.20.1
 
 - **Displays without a notch:** the pill is now shaped like the iPhone's Dynamic Island (68 × 20 pt) and sits centred in the menu bar. With nothing going on it hides; point at the top centre and it drops down. With music, a timer, Keep awake or a notice it stays in view.
@@ -89,6 +98,15 @@ English first; [en español más abajo](#espanol).
 <a id="espanol"></a>
 
 ## Español
+
+## 0.21
+
+- **Estante, selecciona varios archivos:** clic para seleccionar (⇧-clic para un rango, ⌘A para todos) y doble clic para abrir. Una barra bajo los archivos envía la selección por AirDrop, la convierte, la quita o la deselecciona. Al arrastrar un archivo seleccionado te llevas toda la selección.
+- **Conversión en lote:** convierte la selección de una vez, archivo a archivo, con «Convirtiendo 2 de 5…». Las copias aparecen en el Estante; los archivos que ya están en ese formato se saltan y se avisa. La isla sigue abierta mientras convierte.
+- **⋯ en cada archivo** (al pasar el cursor): abrir, mostrar en Finder, AirDrop, convertir a… y quitar, igual que el clic secundario.
+- **Vista de lista:** un botón arriba a la derecha cambia el Estante entre iconos y una lista con el nombre completo y el tipo de archivo.
+- Los archivos ceden un poco al pulsarlos, como los botones.
+- **Arreglo:** elegir una opción de un menú con el cursor fuera de la isla ya no la cierra antes de que la opción se ejecute.
 
 ## 0.20.1
 

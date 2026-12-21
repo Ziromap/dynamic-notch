@@ -22,6 +22,12 @@ public struct Shelf: Equatable, Sendable {
 
     public mutating func removeAll(_ urls: Set<URL>) { items.removeAll { urls.contains($0) } }
 
+    /// ⇧-click: the files from `anchor` to `url`, both included, in shelf order (just `url` if either is gone).
+    public func range(from anchor: URL, to url: URL) -> [URL] {
+        guard let a = items.firstIndex(of: anchor), let b = items.firstIndex(of: url) else { return [url] }
+        return Array(items[min(a, b)...max(a, b)])
+    }
+
     /// True when the file was deleted or moved. A file on an external or network drive that isn't
     /// mounted right now is not gone: it comes back when the drive does.
     public static func isGone(_ url: URL, exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> Bool {

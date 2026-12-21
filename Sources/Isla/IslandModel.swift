@@ -109,6 +109,7 @@ final class IslandModel {
             if expanded { peeking = false } else { userOpened = false; peeking = hovering && openOnClick && !hiddenForFullScreen }
             if !expanded, oldValue { // closing, not an already-closed island told again
                 mirrorChosen = false // reopening on Espejo shows "Verme", never the camera
+                shelf.selected = [] // a selection lasts while the Shelf is open, not across openings
                 tools.releaseIsland() // closed some other way (a shortcut, the menu): the hold is over
                 // Ajustes is somewhere you go, not where the island should reopen as you sweep past the notch.
                 if tab == .settings { tab = beforeSettings.flatMap { visibleTabs.contains($0) ? $0 : nil } ?? visibleTabs[0] }
@@ -124,7 +125,7 @@ final class IslandModel {
     @ObservationIgnored private var userOpened = false
     /// The pointer is keeping the island open: in click mode only once you clicked it.
     private var held: Bool { hovering && (userOpened || !openOnClick) }
-    var tab = IslandTab.clock { didSet { updateCamera() } }
+    var tab = IslandTab.clock { didSet { updateCamera(); if tab != oldValue { shelf.selected = [] } } }
     /// You chose to see yourself since the island last opened ("Verme", or picking Espejo).
     private(set) var mirrorChosen = false { didSet { updateCamera() } }
     /// Set by the app while a full-screen app hides the island.
@@ -482,7 +483,7 @@ final class IslandModel {
     let notes = QuickNotes()
     let tools = ToolsModel()
     /// Kept open with the pointer away: a clean in progress, or a color being picked in Herramientas.
-    var heldOpen: Bool { storage.holdsIsland || tools.holdsIsland }
+    var heldOpen: Bool { storage.holdsIsland || tools.holdsIsland || shelf.busy } // a Shelf conversion: see its result
     let updates = UpdateChecker()
     /// Where a file being dragged over the island would land; nil when nothing is being dragged.
     var drop: DropZone? { didSet { updateCamera() } }
@@ -607,15 +608,30 @@ final class IslandModel {
     }
 
     /// Only a menu opened from the open island under the pointer counts (not the menu bar's own menu).
-    func menuOpened() { menuOpen = expanded && hovering }
+    func menuOpened() { menuOpen = expanded && hovering; menuToken += 1 }
 
     /// While it's open the pointer counts as still over the island, so the peek and alert timers wait too.
     /// Closed: if the pointer ended up outside, close, unless a peek (Ajustes… from the island's own menu) runs.
+    /// Not at once: the item you picked runs just after the menu closes, and closing first would drop it (a Shelf
+    /// conversion of the selection, which closing clears). A conversion it starts then keeps the island open.
     func menuClosed() {
         guard menuOpen else { return }
-        menuOpen = false
-        guard !cursorInIsland() else { return }
-        if peekReturn != nil { hovering = false } else { hover(false) }
+        menuToken += 1
+        let token = menuToken
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard let self, self.menuOpen, self.menuToken == token else { return } // another menu opened meanwhile
+            self.menuOpen = false
+            guard !self.cursorInIsland() else { return }
+            if self.peekReturn != nil { self.hovering = false } else { self.hover(false) }
+        }
+    }
+    @ObservationIgnored private var menuToken = 0
+
+    /// The Shelf finished converting: kept open only for that, it closes now if the pointer is away.
+    func shelfIdle() {
+        guard expanded, !hovering, !menuOpen, !cursorInIsland() else { return }
+        hover(false)
     }
 
     /// A Herramientas pick ended. Closed meanwhile: nothing to hold. Pointer on the island: it closes as

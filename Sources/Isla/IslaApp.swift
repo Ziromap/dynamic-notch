@@ -186,6 +186,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // A Herramientas copy (a picked HEX, a result) is ours: it doesn't land in Portapapeles as if you copied it.
         model.tools.didCopy = { [weak model] count in model?.lastChangeCount = count }
         model.tools.pickEnded = { [weak model] in model?.colorPickEnded() }
+        model.shelf.onIdle = { [weak model] in model?.shelfIdle() }
         // QA hooks: open the island in a given state for screenshots.
         let env = QA.env
         if env["ISLA_EXPANDED"] != nil { model.expanded = true }
@@ -232,6 +233,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let files = env["ISLA_SHELF"] { // QA: shelve these paths (":"-separated) for screenshots
             model.shelf.add(files.split(separator: ":").map { URL(fileURLWithPath: String($0)) })
         }
+        // QA: the first n shelved files selected, to capture the selection bar.
+        if let n = env["ISLA_SHELF_SELECT"].flatMap(Int.init) { model.shelf.selected = Set(model.shelf.shelf.items.prefix(n)) }
+        // QA: converts the selection to that format, as the Convertir menu does (copies go to the app's Conversions folder).
+        if let ext = env["ISLA_SHELF_CONVERT"], let kind = ext == "pdf" ? .images : FileConversion.kind(of: ext) { model.shelf.convertSelected(kind, to: ext) }
         if env["ISLA_SETTINGS"] != nil { showSettings() } // QA: the island open on Ajustes
         // First launch: a short welcome. Never under the QA hooks (they set up their own scene), except
         // ISLA_WELCOME, which forces it.
@@ -372,6 +377,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         panel.onArrow = { [weak model] offset in model?.selectTab(offset: offset) }
         panel.onOtherKey = { [weak self] in self?.setKeyboardFocus(false) }
+        panel.onSelectAll = { [weak model] in
+            guard let model, model.expanded, model.tab == .shelf, model.drop == nil, model.alert == nil,
+                  !model.shelf.shelf.items.isEmpty else { return false }
+            model.shelf.selectAll(); return true
+        }
         // First launch from Applications (or from a new place there, like Isla.app becoming Dynamic Notch.app):
         // open at login by default, so the login item points to this copy. Turning it off in the menu sticks.
         // Not when opened straight from the DMG: that copy is gone once it's ejected.
@@ -514,6 +524,8 @@ final class IslandPanel: NSPanel {
     var onArrow: ((Int) -> Void)?
     /// A key that isn't for the island means you meant to type elsewhere: give the keyboard back.
     var onOtherKey: (() -> Void)?
+    /// ⌘A: true when it was used (the Shelf is open with files), so it isn't handed back to your app.
+    var onSelectAll: (() -> Bool)?
 
     /// Two-finger swipes, only while it's closed: open it scrolls its own content.
     var onSwipe: ((IslandModel.SwipeDirection) -> Void)?
@@ -561,6 +573,8 @@ final class IslandPanel: NSPanel {
     /// (no Dock icon to bring it back): stopped. Outside a note, a shortcut was meant for your app.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard firstResponder is NSTextView else {
+            if event.modifierFlags.intersection([.command, .option, .shift, .control]) == .command,
+               event.charactersIgnoringModifiers?.lowercased() == "a", onSelectAll?() == true { return true } // ⌘A in the Shelf
             let bare = event.modifierFlags.intersection([.command, .option, .shift, .control]).isEmpty
             if bare, event.keyCode == 123 || event.keyCode == 124 { return false } // ← / →: on to sendEvent
             onOtherKey?(); return true
