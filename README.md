@@ -45,6 +45,10 @@ A menu bar app (no Dock icon) that blends into the notch and opens with an anima
 
 <p align="center"><img src="docs/en/drop.gif" width="680" alt="Drop zones for files: Shelf and AirDrop"></p>
 
+**The Shelf:** click files to select them, then send them with AirDrop or convert them all at once; the copies appear on the Shelf. Switch to a list to see whole names.
+
+<p align="center"><img src="docs/en/shelf.gif" width="680" alt="The Shelf: three images selected and converted to HEIC one after another, then the list view with whole names and file kinds"></p>
+
 **No notch?** On displays without one, Dynamic Notch is a small pill in the menu bar. It hides while nothing is going on and drops down when you point at the top center or an alert comes in.
 
 <p align="center"><img src="docs/en/no-notch.gif" width="680" alt="On a display without a notch, the hidden pill drops down under the pointer, opens, then an AirPods alert brings it down on its own"></p>

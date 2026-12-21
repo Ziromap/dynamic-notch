@@ -1,6 +1,5 @@
 import IslaCore
 import SwiftUI
-import UniformTypeIdentifiers
 
 // MARK: - Compact live activity (beside the notch)
 
@@ -1151,6 +1150,18 @@ struct ShelfTile: View {
     private var selected: Bool { shelf.selected.contains(url) }
     @State private var pressed = false
 
+    /// "Imagen PNG", "Documento PDF"…: in the app's language, which the system's own names don't follow.
+    private var kind: String {
+        let ext = url.pathExtension.uppercased()
+        switch FileConversion.kind(of: ext) {
+        case .images: return tr("Imagen \(ext)", "\(ext) image")
+        case .videos: return tr("Vídeo \(ext)", "\(ext) video")
+        case .audio: return tr("Audio \(ext)", "\(ext) audio")
+        case nil: return ext == "PDF" ? tr("Documento PDF", "PDF document")
+            : ext.isEmpty ? tr("Archivo", "File") : tr("Archivo \(ext)", "\(ext) file")
+        }
+    }
+
     private var icon: some View {
         Group {
             if let thumbnail { Image(nsImage: thumbnail).resizable().scaledToFit() }
@@ -1169,7 +1180,7 @@ struct ShelfTile: View {
                         Text(url.lastPathComponent)
                             .font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.9))
                             .lineLimit(1).truncationMode(.middle) // the extension always shows
-                        Text(UTType(filenameExtension: url.pathExtension)?.localizedDescription ?? tr("Archivo", "File"))
+                        Text(kind)
                             .font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.45))
                             .lineLimit(1)
                     }

@@ -45,6 +45,10 @@ Una app de barra de menú (sin icono en el Dock) que se funde con el notch y se 
 
 <p align="center"><img src="docs/soltar.gif" width="680" alt="Zonas para soltar archivos: Estante y AirDrop"></p>
 
+**El Estante:** haz clic en los archivos para seleccionarlos y envíalos por AirDrop o conviértelos de una vez; las copias aparecen en el Estante. Cambia a la lista para ver los nombres completos.
+
+<p align="center"><img src="docs/estante.gif" width="680" alt="El Estante: tres imágenes seleccionadas que se convierten a HEIC una tras otra y, después, la vista de lista con los nombres completos y el tipo de archivo"></p>
+
 **¿Sin notch?** En pantallas sin notch, Dynamic Notch es una pequeña píldora en la barra de menús. Se oculta cuando no pasa nada y baja al acercar el puntero arriba al centro o cuando llega un aviso.
 
 <p align="center"><img src="docs/sin-notch.gif" width="680" alt="En una pantalla sin notch, la píldora oculta baja bajo el puntero, se abre y después un aviso de AirPods la hace bajar sola"></p>

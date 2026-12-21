@@ -236,7 +236,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // QA: the first n shelved files selected, to capture the selection bar.
         if let n = env["ISLA_SHELF_SELECT"].flatMap(Int.init) { model.shelf.selected = Set(model.shelf.shelf.items.prefix(n)) }
         // QA: converts the selection to that format, as the Convertir menu does (copies go to the app's Conversions folder).
-        if let ext = env["ISLA_SHELF_CONVERT"], let kind = ext == "pdf" ? .images : FileConversion.kind(of: ext) { model.shelf.convertSelected(kind, to: ext) }
+        if let ext = env["ISLA_SHELF_CONVERT"], let kind = ext == "pdf" ? .images : FileConversion.kind(of: ext) {
+            Task { try? await Task.sleep(for: .seconds(3)); model.shelf.convertSelected(kind, to: ext) } // after the island is up
+        }
         if env["ISLA_SETTINGS"] != nil { showSettings() } // QA: the island open on Ajustes
         // First launch: a short welcome. Never under the QA hooks (they set up their own scene), except
         // ISLA_WELCOME, which forces it.
