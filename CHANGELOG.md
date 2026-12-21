@@ -2,6 +2,10 @@
 
 English first; [en español más abajo](#espanol).
 
+## 0.21.1
+
+- **Fix:** in the Shelf's list view, the kind of each file ("PNG image", "PDF document") now follows the app's language instead of the system's.
+
 ## 0.21
 
 - **Shelf, select several files:** click to select (⇧-click for a range, ⌘A for all), double-click to open. A bar under the files sends the selection with AirDrop, converts it, removes it or deselects it. Dragging a selected file takes the whole selection.
@@ -98,6 +102,10 @@ English first; [en español más abajo](#espanol).
 <a id="espanol"></a>
 
 ## Español
+
+## 0.21.1
+
+- **Arreglo:** en la vista de lista del Estante, el tipo de cada archivo («Imagen PNG», «Documento PDF») sigue el idioma de la app y no el del sistema.
 
 ## 0.21
 
