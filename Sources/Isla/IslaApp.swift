@@ -152,6 +152,8 @@ struct LoginItemToggle: View {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let panel = IslandPanel()
     private let keys = KeyPanel()
+    /// No notch: the floating pill's see-through band above it (0 under a notch). Set by layout().
+    private var gap: CGFloat = 0
     /// The notch (or fallback pill) in screen coordinates, set by layout().
     private var notch = NSRect.zero
     private let model = IslandModel()
@@ -195,6 +197,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if env["ISLA_STOPWATCH"] != nil { model.toggleStopwatch() }
         if env["ISLA_TIMER"] != nil { model.startTimer(minutes: 5) }
         if env["ISLA_MUSIC"] != nil { model.media.demo() }
+        if let minutes = env["ISLA_AWAKE"].flatMap(Double.init) { model.awake.start(for: minutes * 60) }
+        if env["ISLA_AI"] != nil { model.agents.demo() } // with ISLA_PERF; turn the section on with defaults
+        if env["ISLA_PERF"] != nil { model.performance.demo() } // made-up apps: captures never show what's running
+        if env["ISLA_ARRANGE"] != nil, env["ISLA_TAB"] == "battery" { model.arrangingSections = true } // Sistema as a list to drag into order
+        if env["ISLA_LYRICS"] != nil { model.lyrics = true } // saved in "lyrics": delete it afterwards
+        if env["ISLA_LYRICS"] != nil, let now = model.media.nowPlaying { model.lyricsStore.demo(for: now) } // with ISLA_MUSIC
         if let theme = env["ISLA_THEME"].flatMap(IslandTheme.init(rawValue:)) { // QA: a theme, for this run only
             let saved = UserDefaults.standard.object(forKey: "theme")
             model.theme = theme
@@ -318,6 +326,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { model.power.demo(charging: true) }
                 }
             case "low": model.handle(.deviceLow(pods, percent: 15))
+            case "volume": // the volume keys pressed a few times, without touching the Mac's volume
+                Task { [model] in
+                    for level in [50, 56, 62, 69, 75, 81, 75, 69] {
+                        try? await Task.sleep(for: .seconds(0.25))
+                        model.show(.volume(level), for: 1.5)
+                    }
+                }
+            case "camera": model.show(.inUse(camera: true, mic: true), for: 30)
+            case "mic": model.show(.inUse(camera: false, mic: true), for: 30)
             default: break
             }
         }
@@ -327,12 +344,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let model else { return false }
             return model.expanded && !model.hiddenForFullScreen
         }
+        if let seconds = env["ISLA_TOOLS_TOUR"].flatMap(Double.init) { // README: the four tools in turn, demo data
+            panel.allowsKey = { false } // never takes the keyboard, so nothing typed elsewhere lands in a recording
+            Task { [model] in
+                let steps: [(ToolsModel.Mode, Bool)] = [(.colors, true), (.dates, true), (.qr, false), (.calculator, false)]
+                var shown: Set<ToolsModel.Mode> = [.calculator]
+                for step in 0... {
+                    try? await Task.sleep(for: .seconds(seconds))
+                    let (mode, result) = steps[step % steps.count]
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.86)) {
+                        if shown.insert(mode).inserted { model.tools.demo(mode, result: result) } else { model.tools.mode = mode }
+                    }
+                }
+            }
+        }
+        panel.onSwipe = { [model] direction in model.swipe(direction) }
         model.cursorNearIsland = { [weak self] in self?.panel.frame.contains(NSEvent.mouseLocation) ?? false }
         model.cursorInIsland = { [weak self] in
             guard let self, let model = self.model as IslandModel? else { return false }
-            let size = model.expanded ? IslandView.expandedSize(for: self.notch.size, content: model.contentHeights[model.contentID],
+            var size = model.expanded ? IslandView.expandedSize(for: self.notch.size, content: model.contentHeights[model.contentID],
                                                                    heights: model.heights)
                                       : self.notch.size
+            if model.expanded { size.height += IslandView.floatDrop(gap: self.gap) }
             let rect = NSRect(x: self.notch.midX - size.width / 2, y: self.notch.maxY - size.height,
                               width: size.width, height: size.height)
             return rect.contains(NSEvent.mouseLocation)
@@ -417,20 +450,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// `keepState`: a tweak from Ajustes while you're in it: keep the island open under the cursor.
     private func place(keepState: Bool) {
         guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main else { return }
-        let island = NotchGeometry.notchRect(screenFrame: screen.frame, topInset: screen.safeAreaInsets.top,
-                                             leftWidth: screen.auxiliaryTopLeftArea?.width,
-                                             rightWidth: screen.auxiliaryTopRightArea?.width)
-            .map { NotchGeometry.adjusted($0, extraHeight: model.notchExtra) }
+        // QA: ISLA_FLOAT draws the floating pill of a screen without a notch, here on one with it.
+        let notchRect = QA.env["ISLA_FLOAT"] != nil ? nil
+            : NotchGeometry.notchRect(screenFrame: screen.frame, topInset: screen.safeAreaInsets.top,
+                                      leftWidth: screen.auxiliaryTopLeftArea?.width,
+                                      rightWidth: screen.auxiliaryTopRightArea?.width)
+        gap = notchRect == nil ? NotchGeometry.floatGap : 0
+        let island = notchRect.map { NotchGeometry.adjusted($0, extraHeight: model.notchExtra) }
             ?? NotchGeometry.fallbackRect(screenFrame: screen.frame)
         notch = island
         let size = IslandView.panelSize(for: island.size)
         panel.setFrame(NotchGeometry.panelFrame(around: island, size: size, screenFrame: screen.frame), display: true)
         if keepState, let host = panel.contentView as? FirstClickHostingView<IslandView> {
-            host.rootView = IslandView(model: model, notch: island.size)
+            host.rootView = IslandView(model: model, notch: island.size, gap: gap)
             return
         }
         model.resetHover()
-        panel.contentView = FirstClickHostingView(rootView: IslandView(model: model, notch: island.size))
+        panel.contentView = FirstClickHostingView(rootView: IslandView(model: model, notch: island.size, gap: gap))
         if !hiddenForFullScreen { panel.orderFrontRegardless() }
         watchFullScreen() // a resolution change often comes with a game going full screen
     }
@@ -479,7 +515,30 @@ final class IslandPanel: NSPanel {
     /// A key that isn't for the island means you meant to type elsewhere: give the keyboard back.
     var onOtherKey: (() -> Void)?
 
+    /// Two-finger swipes, only while it's closed: open it scrolls its own content.
+    var onSwipe: ((IslandModel.SwipeDirection) -> Void)?
+    private var swipe = CGVector.zero
+    private var swiped = false
+
+    /// One action per swipe, once the fingers have moved far enough one way. Trackpad only: a mouse wheel
+    /// has no gesture phases, and a wheel click by click would skip songs by accident.
+    private func track(_ event: NSEvent) {
+        guard let onSwipe, event.hasPreciseScrollingDeltas, event.momentumPhase.isEmpty else { return }
+        if event.phase.contains(.began) { swipe = .zero; swiped = false }
+        guard !swiped, event.phase.contains(.began) || event.phase.contains(.changed) else { return }
+        let sign: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1 // finger direction, whatever "natural" is
+        swipe.dx += event.scrollingDeltaX * sign
+        swipe.dy += event.scrollingDeltaY * sign
+        let reach: CGFloat = 40
+        if abs(swipe.dx) > reach, abs(swipe.dx) > 2 * abs(swipe.dy) {
+            swiped = true; onSwipe(swipe.dx < 0 ? .left : .right)
+        } else if swipe.dy > reach, swipe.dy > 2 * abs(swipe.dx) {
+            swiped = true; onSwipe(.down)
+        }
+    }
+
     override func sendEvent(_ event: NSEvent) {
+        if event.type == .scrollWheel { track(event) }
         // Opened without the cursor (a peek), the island isn't key yet: a click on the note's text makes it
         // key first, so that same click puts the cursor there.
         if event.type == .leftMouseDown, !isKeyWindow, allowsKey(),

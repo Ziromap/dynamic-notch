@@ -2,7 +2,7 @@
 
 # Dynamic Notch Privacy Policy
 
-**Effective:** December 18, 2026 · **Last updated:** December 19, 2026 · [Versión en español](#politica-de-privacidad)
+**Effective:** December 18, 2026 · **Last updated:** December 20, 2026 · [Versión en español](#politica-de-privacidad)
 
 This policy explains what information Dynamic Notch uses, why, where it is stored and what you can do about it. It is written to be understood on first read; if anything is unclear, contact us (section 14).
 
@@ -35,7 +35,8 @@ Dynamic Notch (the "app") is a free, open-source macOS app made and maintained b
 
 - **Your data stays on your Mac.** The app has no accounts, servers of its own, ads, analytics or tracking. The author receives none of your data.
 - **Something is only sent when you ask:** files with AirDrop, or a note to the Notes app.
-- **The only automatic connections** are the artwork of the song playing in Spotify, from Spotify's servers, and, unless you turn it off, a request to GitHub when it opens and once a day to find out the latest version. When you type a currency in the Tools calculator, it also downloads the day's exchange rates (at most every 12 hours), without sending what you typed.
+- **AI agents' usage, only if you turn it on:** in the System tab, the app can read the logs Claude Code and Codex keep on your Mac (`~/.claude/projects`, `~/.codex/sessions`). It reads only times, token counts and limits, never your prompts, answers or files, and sends nothing anywhere.
+- **The only automatic connections** are the artwork of the song playing in Spotify, from Spotify's servers, and, unless you turn it off, a request to GitHub when it opens and once a day to find out the latest version. When you type a currency in the Tools calculator, it also downloads the day's exchange rates (at most every 12 hours), without sending what you typed. If you turn on lyrics in the Music tab, it looks up the lyrics of the song playing on LRCLIB.net.
 - **Each permission is asked for only when you use the feature that needs it,** and you can revoke it anytime in **System Settings › Privacy & Security**.
 
 <a id="privacy-3"></a>
@@ -50,12 +51,12 @@ Everything is processed on your Mac, while the app is running.
 | Visualizer follows the actual sound (off by default) | The level of the sound playing on your Mac, to move the bars (System Audio Recording permission). No audio is recorded or saved | Nothing |
 | Calendar and reminders | Your upcoming events (with their location, link and notes, to find the meeting link) and today's and overdue reminders (Calendars and Reminders permission). It only changes a reminder when you mark it done | Nothing |
 | Clipboard | The last 12 things you copy, to show them to you | In memory only: erased when you quit the app. Nothing is recorded while the Clipboard tab is hidden |
-| Shelf | The location of the files you keep on it, and the Finder selection when you use ⌃⌥S or ⌃⌥A (Automation permission). Files are not copied. They're only sent with AirDrop when you ask | The list of locations, in the app's preferences |
+| Shelf | The location of the files you keep on it, and the Finder selection when you use ⌃⌥S or ⌃⌥A (Automation permission). Files are not copied. They're only sent with AirDrop when you ask. When you convert a file, the original is untouched and the copy goes to the app's folder in Application Support (`Dynamic Notch/Conversions`); removing it from the Shelf moves it to the Trash | The list of locations, in the app's preferences, and converted copies until you remove them |
 | Tools | What you calculate, the dates you type, the colors you pick with the eyedropper, your palettes, and the text and logo of a QR code | Calculations, dates and the QR text, only in memory while the app is open (a Wi‑Fi password is never saved). Colors (their HEX), palettes, world clocks and QR style, in the app's preferences until you delete them. The QR logo you choose, as a small copy in the app's folder in Application Support until you remove it. The eyedropper is the system's: it doesn't record or save the screen |
 | Quick notes | What you type in the Notes tab | The draft, in the app's preferences. It's only sent to the Notes app when you click **Save to Notes**; from there, Notes syncs it according to your iCloud account |
 | Mirror | The camera image, only while the tab is open (Camera permission). Nothing is recorded or saved | Nothing |
 | Batteries | The battery level of your Mac, and the name and battery of connected or recently used Bluetooth devices | Nothing |
-| System | Free disk space and the size of what can be cleaned: caches that apps rebuild (Brave, Xcode, npm, Figma, Steam and others), Xcode simulators that are no longer usable, iPhone and iPad support files not connected for over 90 days, old Figma versions, and .dmg and .pkg installers in Downloads older than 30 days. It checks when you open the tab (at most every 5 minutes), when you ask, and once a week. It only deletes something after showing it to you and asking | The date of the last check, in the app's preferences, and a log of what was deleted in `~/Library/Logs/LimpiezaMac.log` |
+| System | CPU and memory use and the 3 apps using the most memory, while the tab is open (an app only quits when you click **Quit** twice). Keep awake holds off display sleep for the time you pick, through a standard macOS assertion. Free disk space and the size of what can be cleaned: caches that apps rebuild (Brave, Xcode, npm, Figma, Steam and others), Xcode simulators that are no longer usable, iPhone and iPad support files not connected for over 90 days, old Figma versions, and .dmg and .pkg installers in Downloads older than 30 days. It checks when you open the tab (at most every 5 minutes), when you ask, and once a week. It only deletes something after showing it to you and asking | The date of the last check, in the app's preferences, and a log of what was deleted in `~/Library/Logs/LimpiezaMac.log` |
 | Cut files with ⌘X (off by default) | While it's on, macOS passes it every key you press (Accessibility permission); the app only acts on ⌘X and ⌘V while Finder is in front and no text is being edited. No key is stored or sent | Nothing |
 | Settings | Your preferences: tabs, theme, height and options | In the app's preferences |
 | Open at login | The first time you open the app from **Applications**, it adds itself to macOS login items. You can turn this off in **Settings › General** or in **System Settings › General › Login Items** | That you turned it off, in the app's preferences. If macOS doesn't accept the normal registration, the file `~/Library/LaunchAgents/local.isla.login.plist`, which only opens the app and shows as Dynamic Notch under **Allow in the Background**; it's deleted when you turn this off in **Settings › General** |
@@ -91,6 +92,7 @@ The author shares your data with no one. The app only talks to these services, a
 | Spotify | To download the artwork of the song playing in Spotify | Spotify's |
 | Apple (AirDrop, Notes and iCloud) | When you send files with AirDrop or save a note to Notes, which syncs it according to your iCloud account | Apple's |
 | ExchangeRate-API (open.er-api.com) | To download the day's exchange rates when you type a currency or a plain number in the Tools calculator (at most every 12 hours); the request carries no data of yours | ExchangeRate-API's |
+| LRCLIB (lrclib.net) | Only if you turn on lyrics in the Music tab, while that tab is open: it sends the title and artist of the song playing to find its synced lyrics, which are kept in memory only | LRCLIB's |
 | GitHub | To look for new versions when the app opens and once a day (unless you turn it off), and when you click the buttons in **Settings › Privacy**, **Settings › About** or the version alert, which open pages in your browser | GitHub's |
 | Zoom, Google Meet, Microsoft Teams, Webex and other sites | Only if you click **Join** on a meeting; it opens in your browser or the meeting app | Each service's |
 
@@ -161,7 +163,7 @@ For privacy questions, requests or complaints, open an issue on [GitHub Issues](
 
 # Política de privacidad de Dynamic Notch
 
-**Vigente desde:** 18 de diciembre de 2026 · **Última actualización:** 19 de diciembre de 2026 · [English above](#privacy-policy)
+**Vigente desde:** 18 de diciembre de 2026 · **Última actualización:** 20 de diciembre de 2026 · [English above](#privacy-policy)
 
 Esta política explica qué información usa Dynamic Notch, para qué, dónde se guarda y qué puedes hacer con ella. Está escrita para que se entienda a la primera; si algo no queda claro, escríbenos (sección 14).
 
@@ -194,7 +196,8 @@ Dynamic Notch (la «app») es una app gratuita y de código abierto para macOS, 
 
 - **Tus datos se quedan en tu Mac.** La app no tiene cuentas, servidores propios, anuncios, estadísticas ni seguimiento. El autor no recibe ningún dato tuyo.
 - **Solo se envía algo cuando tú lo pides:** archivos por AirDrop o una nota a la app Notas.
-- **Las únicas conexiones automáticas** son la portada de la canción que suena en Spotify, desde los servidores de Spotify, y, si no lo desactivas, una consulta a GitHub al abrirla y una vez al día para saber cuál es la última versión. Cuando escribes una divisa en la calculadora de Herramientas, también descarga las tasas de cambio del día (como mucho cada 12 horas), sin enviar lo que escribiste.
+- **Uso de agentes de IA, solo si lo activas:** en la pestaña Sistema, la app puede leer los registros que Claude Code y Codex guardan en tu Mac (`~/.claude/projects`, `~/.codex/sessions`). Solo lee horas, cantidades de tokens y límites, nunca tus instrucciones, sus respuestas ni tus archivos, y no envía nada a ninguna parte.
+- **Las únicas conexiones automáticas** son la portada de la canción que suena en Spotify, desde los servidores de Spotify, y, si no lo desactivas, una consulta a GitHub al abrirla y una vez al día para saber cuál es la última versión. Cuando escribes una divisa en la calculadora de Herramientas, también descarga las tasas de cambio del día (como mucho cada 12 horas), sin enviar lo que escribiste. Si activas las letras en la pestaña Música, busca la letra de la canción que suena en LRCLIB.net.
 - **Cada permiso se pide solo cuando usas la función que lo necesita,** y puedes retirarlo cuando quieras en **Ajustes del Sistema › Privacidad y seguridad**.
 
 <a id="p-3"></a>
@@ -209,12 +212,12 @@ Todo se procesa en tu Mac, mientras la app está abierta.
 | Visualizador con el sonido real (desactivado por defecto) | El nivel del sonido que suena en tu Mac, para mover las barras (permiso de Grabación de audio del sistema). No graba ni guarda audio | Nada |
 | Calendario y recordatorios | Tus próximos eventos (con su ubicación, enlace y notas, para encontrar el enlace de la reunión) y los recordatorios de hoy y vencidos (permiso de Calendarios y Recordatorios). Solo cambia un recordatorio cuando tú lo marcas como hecho | Nada |
 | Portapapeles | Las últimas 12 cosas que copias, para mostrártelas | Solo en memoria: se borran al salir de la app. No se registra nada mientras la pestaña Portapapeles está oculta |
-| Estante | La ubicación de los archivos que guardas en él, y lo seleccionado en Finder cuando usas ⌃⌥S o ⌃⌥A (permiso de Automatización). No copia los archivos. Solo los envía por AirDrop cuando tú lo pides | La lista de ubicaciones, en las preferencias de la app |
+| Estante | La ubicación de los archivos que guardas en él, y lo seleccionado en Finder cuando usas ⌃⌥S o ⌃⌥A (permiso de Automatización). No copia los archivos. Solo los envía por AirDrop cuando tú lo pides. Al convertir un archivo, el original no se toca y la copia va a la carpeta de la app en Application Support (`Dynamic Notch/Conversions`); al quitarla del Estante va a la Papelera | La lista de ubicaciones, en las preferencias de la app, y las copias convertidas hasta que las quitas |
 | Herramientas | Lo que calculas, las fechas que escribes, los colores que tomas con el cuentagotas, tus paletas, y el texto y el logo de un código QR | Las operaciones, las fechas y el texto del QR, solo en memoria mientras la app está abierta (la contraseña de una Wi‑Fi nunca se guarda). Los colores (su HEX), las paletas, los relojes del mundo y el estilo del QR, en las preferencias de la app hasta que los borras. El logo del QR que eliges, como una copia pequeña en la carpeta de la app en Application Support hasta que lo quitas. El cuentagotas es el del sistema: no graba ni guarda la pantalla |
 | Notas rápidas | Lo que escribes en la pestaña Notas | El borrador, en las preferencias de la app. Solo se envía a la app Notas cuando pulsas **Guardar en Notas**; desde ahí, Notas lo sincroniza según tu cuenta de iCloud |
 | Espejo | La imagen de la cámara, solo mientras la pestaña está abierta (permiso de Cámara). No graba ni guarda nada | Nada |
 | Baterías | El nivel de batería de tu Mac y el nombre y la batería de los dispositivos Bluetooth conectados o usados hace poco | Nada |
-| Sistema | El espacio libre del disco y el tamaño de lo que se puede limpiar: cachés que las apps vuelven a crear (Brave, Xcode, npm, Figma, Steam y otras), simuladores de Xcode que ya no sirven, soporte de iPhone y iPad sin conectar desde hace más de 90 días, versiones viejas de Figma e instaladores .dmg y .pkg de Descargas con más de 30 días. Lo revisa al abrir la pestaña (como mucho cada 5 minutos), cuando tú lo pides y una vez por semana. Solo borra algo después de mostrártelo y preguntarte | La fecha de la última revisión, en las preferencias de la app, y un registro de lo borrado en `~/Library/Logs/LimpiezaMac.log` |
+| Sistema | El uso de CPU y memoria y las 3 apps que más memoria usan, mientras la pestaña está abierta (una app solo se cierra si pulsas **Cerrar** dos veces). Mantener despierto evita que la pantalla se apague durante el tiempo que eliges, con una aserción estándar de macOS. El espacio libre del disco y el tamaño de lo que se puede limpiar: cachés que las apps vuelven a crear (Brave, Xcode, npm, Figma, Steam y otras), simuladores de Xcode que ya no sirven, soporte de iPhone y iPad sin conectar desde hace más de 90 días, versiones viejas de Figma e instaladores .dmg y .pkg de Descargas con más de 30 días. Lo revisa al abrir la pestaña (como mucho cada 5 minutos), cuando tú lo pides y una vez por semana. Solo borra algo después de mostrártelo y preguntarte | La fecha de la última revisión, en las preferencias de la app, y un registro de lo borrado en `~/Library/Logs/LimpiezaMac.log` |
 | Cortar archivos con ⌘X (desactivado por defecto) | Mientras está activada, macOS le pasa cada tecla que pulsas (permiso de Accesibilidad); la app solo actúa sobre ⌘X y ⌘V cuando Finder está al frente y no hay texto en edición. No guarda ni envía ninguna tecla | Nada |
 | Ajustes | Tus preferencias: pestañas, tema, altura y opciones | En las preferencias de la app |
 | Abrir al iniciar sesión | La primera vez que abres la app desde **Aplicaciones**, se añade a los ítems de inicio de sesión de macOS. Puedes desactivarlo en **Ajustes › General** o en **Ajustes del Sistema › General › Ítems de inicio** | Que lo desactivaste, en las preferencias de la app. Si macOS no acepta el registro normal, el archivo `~/Library/LaunchAgents/local.isla.login.plist`, que solo abre la app y aparece como Dynamic Notch en **Permitir en segundo plano**; se borra al desactivarlo en **Ajustes › General** |
@@ -250,6 +253,7 @@ El autor no comparte tus datos con nadie. La app solo se comunica con estos serv
 | Spotify | Para descargar la portada de la canción que suena en Spotify | La de Spotify |
 | Apple (AirDrop, Notas e iCloud) | Cuando envías archivos por AirDrop o guardas una nota en Notas, que la sincroniza según tu cuenta de iCloud | La de Apple |
 | ExchangeRate-API (open.er-api.com) | Para descargar las tasas de cambio del día cuando escribes una divisa o un número solo en la calculadora de Herramientas (como mucho cada 12 horas); la consulta no lleva datos tuyos | La de ExchangeRate-API |
+| LRCLIB (lrclib.net) | Solo si activas las letras en la pestaña Música, mientras esa pestaña está abierta: envía el título y el artista de la canción que suena para encontrar su letra sincronizada, que se guarda solo en memoria | La de LRCLIB |
 | GitHub | Para buscar versiones nuevas al abrir la app y una vez al día (si no lo desactivas), y cuando pulsas los botones de **Ajustes › Privacidad**, **Ajustes › Acerca de** o del aviso de versión, que abren páginas en tu navegador | La de GitHub |
 | Zoom, Google Meet, Microsoft Teams, Webex y otros sitios | Solo si pulsas **Unirse** en una reunión; se abre en tu navegador o en la app de la reunión | La de cada servicio |
 

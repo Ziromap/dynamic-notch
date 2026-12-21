@@ -101,6 +101,8 @@ The author keeps the copyright to the app and the code, which are licensed as se
 
 The MIT License requires every copy or substantial portion of the code to keep the copyright notice and the license text. In addition, we ask that any app or project based on Dynamic Notch give visible credit where people will see it, such as its README, About window or website, for example: "Based on [Dynamic Notch](https://github.com/Ziromap/dynamic-notch) by Jarov Dávila." This credit is a request, not an extra condition of the license.
 
+**How the app was made.** Dynamic Notch was developed with the help of AI (Claude, by Anthropic), which wrote much of the code under the direction of Jarov Dávila. Jarov decided what to build, reviewed and tested every version, and is responsible for the app. The app itself doesn't use AI and doesn't send your data to any AI service.
+
 Dynamic Notch is not affiliated with or endorsed by Apple Inc. or Spotify. Mac, macOS, iPhone, AirPods, AirDrop, iCloud, Dynamic Island and Liquid Glass are trademarks of Apple Inc. Spotify is a trademark of Spotify AB. They're mentioned only to describe what the app works with.
 
 <a id="terms-10"></a>
@@ -271,6 +273,8 @@ La app muestra información de servicios de terceros y te permite interactuar co
 El autor conserva el copyright de la app y del código, que se licencian según la sección 4. El nombre Dynamic Notch y su ícono identifican la versión oficial y quedan reservados: no se licencian bajo MIT. Si distribuyes una versión modificada, usa otro nombre y otro ícono, y no la presentes como hecha o respaldada por el autor.
 
 La licencia MIT exige que toda copia o parte sustancial del código conserve el aviso de copyright y el texto de la licencia. Además, pedimos que cualquier app o proyecto basado en Dynamic Notch dé crédito visible donde la gente lo vea, como su README, su ventana «Acerca de» o su web, por ejemplo: «Basada en [Dynamic Notch](https://github.com/Ziromap/dynamic-notch), de Jarov Dávila». Este crédito es una petición, no una condición más de la licencia.
+
+**Cómo se hizo la app.** Dynamic Notch se desarrolló con ayuda de IA (Claude, de Anthropic), que escribió buena parte del código bajo la dirección de Jarov Dávila. Jarov decidió qué construir, revisó y probó cada versión y es el responsable de la app. La app en sí no usa IA ni envía tus datos a ningún servicio de IA.
 
 Dynamic Notch no está afiliada a Apple Inc. ni a Spotify, ni cuenta con su respaldo. Mac, macOS, iPhone, AirPods, AirDrop, iCloud, Dynamic Island y Liquid Glass son marcas de Apple Inc. Spotify es una marca de Spotify AB. Se mencionan solo para describir con qué funciona la app.
 

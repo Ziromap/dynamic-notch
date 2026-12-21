@@ -2,6 +2,22 @@
 
 English first; [en español más abajo](#espanol).
 
+## 0.20
+
+- **Synced lyrics** in the Music tab (off until you turn them on). The line being sung lights up with a soft sweep that follows the singing, slower on held words, as on iPhone. Scroll through the song with two fingers; it returns to the current line when you stop. Click a line to jump there. Lyrics come from LRCLIB.net.
+- **System tab:**
+  - **Performance:** CPU and memory, plus the 3 apps using the most memory with a Quit button (click twice).
+  - **Keep awake:** 1 h, 2 h or no limit, with a countdown by the second beside the notch.
+  - **AI agents** (off until you turn it on): Claude Code's tokens in the current 5-hour block, when it resets and how it compares with your biggest block of the week; Codex's real limit use. Read from their logs on your Mac; nothing is sent.
+  - Sections have titles and dividers, and the button at the top right lets you drag them into your order.
+- **Shelf:** right-click a file to convert it: images to JPG, PNG, HEIC or PDF, videos to MP4 or M4A audio. The original is untouched.
+- **Gestures:** swipe sideways with two fingers on the closed island to skip songs, or down to open it.
+- **Displays without a notch:** Dynamic Notch floats as a small pill under the top edge.
+- **Notices:** volume changes and the camera or microphone in use show beside the notch, with a slimmer volume bar.
+- **Fix:** opening the island with the pointer resting on a tab no longer switches tabs by itself.
+- **AGENTS.md:** a guide for people who extend Dynamic Notch with Claude or another agent: structure, house rules and the visual identity to keep.
+- Privacy policy: lyrics, AI agents' usage, converted files, Performance and Keep awake.
+
 ## 0.19.1
 
 - **Fix: Liquid Glass.** The open island now shows the glass's real edge, with its highlights and lens, in both Blur and Glass themes. Before, the glass was larger than the island, so its edge was cut off and over plain backgrounds the island looked flat black.
@@ -68,6 +84,22 @@ English first; [en español más abajo](#espanol).
 <a id="espanol"></a>
 
 ## Español
+
+## 0.20
+
+- **Letras sincronizadas** en la pestaña Música (apagadas hasta que las actives). La línea que se canta se ilumina con un barrido suave que sigue el canto, más lento en las palabras alargadas, como en el iPhone. Recorre la canción con dos dedos; al soltar vuelve a la línea actual. Haz clic en una línea para saltar a ella. Las letras vienen de LRCLIB.net.
+- **Pestaña Sistema:**
+  - **Rendimiento:** CPU y memoria, y las 3 apps que más memoria usan con un botón Cerrar (dos clics).
+  - **Mantener despierto:** 1 h, 2 h o sin límite, con una cuenta atrás por segundos junto al notch.
+  - **Agentes de IA** (apagado hasta que lo actives): los tokens de Claude Code en el bloque de 5 horas actual, cuándo se reinicia y cómo va frente a tu bloque más alto de la semana; el uso real del límite de Codex. Se lee de sus registros en tu Mac; no se envía nada.
+  - Las secciones tienen títulos y separadores, y el botón de arriba a la derecha te deja ordenarlas arrastrando.
+- **Estante:** clic derecho en un archivo para convertirlo: imágenes a JPG, PNG, HEIC o PDF, y vídeos a MP4 o a audio M4A. El original no se toca.
+- **Gestos:** desliza con dos dedos de lado sobre la isla cerrada para cambiar de canción, o hacia abajo para abrirla.
+- **Pantallas sin notch:** Dynamic Notch flota como una pequeña píldora bajo el borde superior.
+- **Avisos:** los cambios de volumen y la cámara o el micrófono en uso aparecen junto al notch, con una barra de volumen más estrecha.
+- **Arreglo:** abrir la isla con el puntero quieto sobre una pestaña ya no cambia de pestaña solo.
+- **AGENTS.md:** una guía para quien amplíe Dynamic Notch con Claude u otro agente: estructura, reglas de la casa y la identidad visual que hay que respetar.
+- Política de privacidad: letras, uso de agentes de IA, archivos convertidos, Rendimiento y Mantener despierto.
 
 ## 0.19.1
 

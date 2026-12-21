@@ -7,7 +7,12 @@ import CoreAudio
 final class SystemVolume {
     /// 0…1, or nil when the current output has no volume control (e.g. some HDMI displays). 0 while muted.
     private(set) var level: Float?
+    /// Called when the volume or mute changes on the device itself (keys, Control Center, the island's slider).
+    @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored private var muted = false
+    /// Changes right after a device switch (AirPods syncing their volume) or our own slider aren't news.
+    @ObservationIgnored private var quietUntil = Date.distantPast
+    private func changed() { if Date() > quietUntil { onChange?() } }
 
     @ObservationIgnored private var device = AudioObjectID(kAudioObjectUnknown)
     @ObservationIgnored private var volumeListener: AudioObjectPropertyListenerBlock?
@@ -32,6 +37,7 @@ final class SystemVolume {
     }
 
     func set(_ value: Float) {
+        quietUntil = Date().addingTimeInterval(1)
         var volume = max(0, min(1, value))
         // Like the system slider: raising the volume of a muted output unmutes it.
         if muted, volume > 0 {
@@ -60,18 +66,19 @@ final class SystemVolume {
         var output = Self.defaultOutput
         AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &output, 0, nil, &size, &id)
         device = id
+        quietUntil = Date().addingTimeInterval(1.5)
         var settable: DarwinBoolean = false
         guard id != kAudioObjectUnknown, AudioObjectIsPropertySettable(id, &address, &settable) == noErr,
               settable.boolValue else { level = nil; return }
         let listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
-            MainActor.assumeIsolated { self?.read() }
+            MainActor.assumeIsolated { self?.read(); self?.changed() }
         }
         volumeListener = listener
         AudioObjectAddPropertyListenerBlock(id, &address, .main, listener)
         var muteAddress = Self.mute
         if AudioObjectHasProperty(id, &muteAddress) {
             let onMute: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
-                MainActor.assumeIsolated { self?.read() }
+                MainActor.assumeIsolated { self?.read(); self?.changed() }
             }
             muteListener = onMute
             AudioObjectAddPropertyListenerBlock(id, &muteAddress, .main, onMute)

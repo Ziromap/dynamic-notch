@@ -47,6 +47,31 @@ enum IslandTab: String, CaseIterable {
     }
 }
 
+/// The Sistema tab's sections, in the order you choose with the tab's arrange button.
+enum SystemSection: String, CaseIterable {
+    case performance, agents, awake, batteries, storage
+
+    var title: String {
+        switch self {
+        case .performance: tr("Rendimiento", "Performance")
+        case .agents: tr("Agentes de IA", "AI agents")
+        case .awake: tr("Mantener despierto", "Keep awake")
+        case .batteries: tr("Baterías", "Batteries")
+        case .storage: tr("Almacenamiento", "Storage")
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .performance: "gauge.with.dots.needle.33percent"
+        case .agents: "sparkles"
+        case .awake: "cup.and.saucer.fill"
+        case .batteries: "battery.75percent"
+        case .storage: "internaldrive.fill"
+        }
+    }
+}
+
 /// Ajustes › Tema. Open, the island is solid black (classic) or translucent under a black gradient:
 /// a blur of what's behind it, or Liquid Glass as set in System Settings › Appearance.
 enum IslandTheme: String, CaseIterable {
@@ -57,6 +82,10 @@ enum IslandTheme: String, CaseIterable {
 enum IslandNotice: Equatable {
     case connected(DeviceBattery)
     case charging(percent: Int)
+    /// The volume changed with the island closed (keys, Control Center): 0…100, 0 when muted.
+    case volume(Int)
+    /// An app just started using the camera or the microphone.
+    case inUse(camera: Bool, mic: Bool)
 }
 
 /// Takes over the expanded island for a few seconds.
@@ -76,6 +105,7 @@ final class IslandModel {
         didSet {
             if !expanded, !exitWatch.isEmpty { stopExitWatch(); hovering = false } // its exit came before
             // Click to open: closed under the pointer, it waits a little bigger again; open, it isn't "peeking".
+            if expanded, !oldValue { openedAt = NSEvent.mouseLocation; openedTime = .now } // see hoverTab
             if expanded { peeking = false } else { userOpened = false; peeking = hovering && openOnClick && !hiddenForFullScreen }
             if !expanded, oldValue { // closing, not an already-closed island told again
                 mirrorChosen = false // reopening on Espejo shows "Verme", never the camera
@@ -292,6 +322,11 @@ final class IslandModel {
 
     /// The Música tab shows the playlist's covers in a row (landscape album view) instead of the compact player.
     var coverFlow = IslandModel.option("coverFlow", default: false) { didSet { save(coverFlow, "coverFlow") } }
+    /// Synced lyrics in Música, off until you turn them on: they're looked up on LRCLIB.net.
+    var lyrics = IslandModel.option("lyrics", default: false) { didSet { save(lyrics, "lyrics") } }
+    /// Off until you ask: Sistema reads Claude Code's and Codex's logs on this Mac.
+    var agentUsage = IslandModel.option("agentUsage", default: false) { didSet { save(agentUsage, "agentUsage") } }
+    let lyricsStore = LyricsStore()
     /// The Reloj tab shows seconds too.
     var clockSeconds = IslandModel.option("clockSeconds", default: false) { didSet { save(clockSeconds, "clockSeconds") } }
     /// How the open island looks: solid black, or translucent under a black gradient.
@@ -307,6 +342,9 @@ final class IslandModel {
 
     @ObservationIgnored private var tabHoverTask: Task<Void, Never>?
     @ObservationIgnored private var tabHoverTarget: IslandTab?
+    /// Where the pointer was when the island opened; nil once it has moved away from there.
+    @ObservationIgnored private var openedAt: CGPoint?
+    @ObservationIgnored private var openedTime = Date.distantPast
 
     /// A short pause, so sweeping across the row to reach another tab doesn't flip through every one.
     /// Only a click asks for permissions (Música, Calendario): pointing never pops up a system dialog.
@@ -319,6 +357,15 @@ final class IslandModel {
         tabHoverTask?.cancel()
         tabHoverTarget = nil
         guard hoverTabs, tab != self.tab, !welcome else { return } // the welcome stays until you click
+        // The island opening with the pointer already over a tab isn't pointing at it: hover only counts once
+        // the island has finished opening (the row slides in under a pointer still on its way down) and the
+        // pointer has moved since, so reaching for the notch doesn't flip the tab you wanted.
+        guard Date.now.timeIntervalSince(openedTime) > 0.35 else { return }
+        if let start = openedAt {
+            let now = NSEvent.mouseLocation
+            guard hypot(now.x - start.x, now.y - start.y) > 8 else { return }
+            openedAt = nil
+        }
         tabHoverTarget = tab
         tabHoverTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(180))
@@ -329,6 +376,39 @@ final class IslandModel {
             if tab == .settings, self.tab != .settings { self.beforeSettings = self.tab } // closing goes back here
             self.tab = tab
         }
+    }
+
+    /// The Sistema tab shows its sections as a list to drag into order (its tool button).
+    var arrangingSections = false
+
+    private(set) var systemOrder: [SystemSection] = TabLayout.order(
+        saved: UserDefaults.standard.stringArray(forKey: "systemSections") ?? [],
+        all: SystemSection.allCases.map(\.rawValue)).compactMap(SystemSection.init(rawValue:))
+
+    /// The sections the Sistema tab shows: AI agents only when one is installed or you turned it on.
+    var visibleSections: [SystemSection] {
+        systemOrder.filter { $0 != .agents || AgentMeter.available || agentUsage }
+    }
+
+    /// Moves a Sistema section just before `target` (where the drop line shows), or last with nil.
+    func moveSection(_ section: SystemSection, before target: SystemSection?) {
+        guard section != target else { return }
+        var order = systemOrder.filter { $0 != section }
+        order.insert(section, at: target.flatMap(order.firstIndex(of:)) ?? order.endIndex)
+        systemOrder = order
+        UserDefaults.standard.set(order.map(\.rawValue), forKey: "systemSections")
+    }
+
+    /// One place up or down among the sections you can see (a hidden one is stepped over).
+    func nudgeSection(_ section: SystemSection, by step: Int) {
+        let shown = visibleSections
+        guard let i = shown.firstIndex(of: section), shown.indices.contains(i + step) else { return }
+        moveSection(section, before: step < 0 ? shown[i - 1] : (shown.indices.contains(i + 2) ? shown[i + 2] : nil))
+    }
+
+    func resetSections() {
+        systemOrder = SystemSection.allCases
+        UserDefaults.standard.removeObject(forKey: "systemSections")
     }
 
     func resetTabs() {
@@ -381,6 +461,12 @@ final class IslandModel {
     /// Dark menu bar (dark wallpaper): the island gets an outline so you can see where it is.
     let menuBar = MenuBarAppearance()
     let volume = SystemVolume()
+    let inUse = InUseMonitor()
+    let performance = Performance()
+    let agents = AgentMeter()
+    let awake = KeepAwake()
+    /// The volume shows beside the notch when it changes (macOS still shows its own too).
+    var volumeNotice = IslandModel.option("volumeNotice", default: true) { didSet { save(volumeNotice, "volumeNotice") } }
     let calendar = CalendarMonitor()
     let mirror = CameraMirror()
     let storage = Storage()
@@ -413,7 +499,7 @@ final class IslandModel {
     /// A live activity shows beside the notch while the island is collapsed.
     var hasActivity: Bool {
         notice != nil || countdown != nil || stopwatch.isRunning || calendar.soon != nil || media.isPlaying
-            || showsShelfCount
+            || showsShelfCount || awake.isOn
     }
 
     /// Files waiting on the shelf show as a count beside the notch (an option: it keeps the island wider).
@@ -456,7 +542,24 @@ final class IslandModel {
             forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in MainActor.assumeIsolated { self?.updateMeter() } }
         media.start()
+        volume.onChange = { [weak self] in
+            guard let self, self.volumeNotice, !self.expanded, !self.hiddenForFullScreen, let level = self.volume.level else { return }
+            // A device or privacy notice up now matters more than a volume step.
+            if let notice = self.notice, case .volume = notice {} else if self.notice != nil { return }
+            self.show(.volume(Int((level * 100).rounded())), for: 1.5)
+        }
         volume.start()
+        inUse.onStart = { [weak self] camera, mic, cameraStarted in
+            // The camera mirror is ours: not news, and not shown as someone else's camera.
+            guard let self, !self.hiddenForFullScreen else { return }
+            let camera = camera && !self.mirror.wanted
+            guard (cameraStarted && camera) || !cameraStarted else { return }
+            self.show(.inUse(camera: camera, mic: mic))
+            AccessibilityNotification.Announcement(camera
+                ? tr("Una app está usando la cámara", "An app is using the camera")
+                : tr("Una app está usando el micrófono", "An app is using the microphone")).post()
+        }
+        inUse.start()
         calendar.onSoon = { [weak self] event in
             // Long enough to reach for "Unirse"; it stays while you're on it. Hidden in full screen: the
             // meeting still shows beside the notch when you're back.
@@ -497,7 +600,7 @@ final class IslandModel {
     /// Like iPhone: the island opens on what its closed shape shows (the stopwatch over the music playing
     /// behind it), whatever tab you left. The Shelf's count isn't something running.
     private func openOnLiveActivity() {
-        if let live = CompactActivity.running(self).first(where: { $0 != "shelf" }),
+        if let live = CompactActivity.running(self).first(where: { $0 != "shelf" && $0 != "awake" }),
            visibleTabs.contains(CompactActivity.tab(for: live)) {
             tab = CompactActivity.tab(for: live)
         }
@@ -590,6 +693,19 @@ final class IslandModel {
         userOpened = true
         onHoverExpandedChange?(true)
     }
+
+    /// A two-finger swipe on the closed island: sideways skips the song, down opens it.
+    func swipe(_ direction: SwipeDirection) {
+        guard !expanded else { return }
+        switch direction {
+        case .down: click()
+        case .left, .right:
+            guard media.nowPlaying != nil else { return }
+            tap()
+            media.send(direction == .left ? .next : .previous)
+        }
+    }
+    enum SwipeDirection { case left, right, down }
 
     // MARK: Dropping files
 
@@ -704,11 +820,11 @@ final class IslandModel {
     }
     @ObservationIgnored private var queuedAlerts: [(alert: IslandAlert, sound: String, seconds: Double)] = []
 
-    private func show(_ notice: IslandNotice) {
+    func show(_ notice: IslandNotice, for seconds: Double = 4) {
         self.notice = notice
         noticeTask?.cancel()
         noticeTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(4))
+            try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled else { return }
             self?.notice = nil
         }

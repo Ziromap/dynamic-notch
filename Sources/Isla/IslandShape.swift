@@ -8,6 +8,9 @@ struct IslandShape: Shape {
     let baseHeight: CGFloat
     /// Leaves out the top edge (along the screen's edge): for drawing the outline.
     var open = false
+    /// Floating pill (no notch): this see-through band at the top, then a capsule that grows into a
+    /// rounded card with every corner round, nothing joined to the screen's edge.
+    var gap: CGFloat = 0
 
     static let maxEar: CGFloat = 10
 
@@ -17,6 +20,12 @@ struct IslandShape: Shape {
     }
 
     func path(in rect: CGRect) -> Path {
+        if gap > 0 {
+            let body = CGRect(x: rect.minX, y: rect.minY + gap, width: rect.width, height: max(0, rect.height - gap))
+            let grown = max(0, rect.height - baseHeight)
+            let radius = min(body.height / 2, (baseHeight - gap) / 2 + grown * 0.35, 34)
+            return RoundedRectangle(cornerRadius: radius, style: .continuous).path(in: body)
+        }
         let grown = max(0, rect.height - baseHeight)
         let ear = Self.ear(height: rect.height, base: baseHeight)
         let bottom = min(10 + grown * 0.35, 34, (rect.width - 2 * ear) / 2, rect.height / 2)

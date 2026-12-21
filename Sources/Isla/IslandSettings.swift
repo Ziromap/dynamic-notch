@@ -87,6 +87,8 @@ struct SettingsWidget: View {
                isOn: Binding { model.showClipboardOnCopy } set: { model.showClipboardOnCopy = $0 })
         option(tr("Mostrar los archivos del Estante con Dynamic Notch cerrado", "Show Shelf files when Dynamic Notch is closed"),
                isOn: Binding { model.shelfBadge } set: { model.shelfBadge = $0 })
+        option(tr("Mostrar el volumen junto al notch al cambiarlo", "Show the volume beside the notch when it changes"),
+               isOn: Binding { model.volumeNotice } set: { model.volumeNotice = $0 })
         option(tr("Mostrar los segundos en el reloj", "Show seconds on the clock"), isOn: Binding { model.clockSeconds } set: { model.clockSeconds = $0 })
 
         SectionDivider()
@@ -108,6 +110,7 @@ struct SettingsWidget: View {
         SectionDivider()
         pill(tr("Restablecer todos los ajustes", "Reset all settings"), disabled: isDefault) {
             model.resetTabs()
+            model.resetSections()
             model.setHeights(.standard)
             model.hoverTabs = true
             model.openOnClick = true
@@ -119,6 +122,9 @@ struct SettingsWidget: View {
             model.coverFlow = false
             model.theme = .classic
             model.shelfBadge = true
+            model.volumeNotice = true
+            model.lyrics = false
+            model.agentUsage = false
             model.realVisualizer = false
         }
         note(tr("Vuelve a dejar las pestañas, la altura, el tema, el visualizador y estas opciones como al instalar. No toca el idioma, el inicio de sesión, la calibración del notch, tus notas ni el Estante.",
@@ -130,10 +136,10 @@ struct SettingsWidget: View {
     }
 
     private var isDefault: Bool {
-        model.tabOrder == IslandTab.rowTabs && model.hiddenTabs == IslandModel.defaultHidden
+        model.tabOrder == IslandTab.rowTabs && model.systemOrder == SystemSection.allCases && model.hiddenTabs == IslandModel.defaultHidden
             && model.rightTabs == IslandModel.defaultRightTabs
             && model.heights == .standard && model.hoverTabs && model.openOnClick && model.haptics && model.showClipboardOnCopy && model.globalShortcuts
-            && !model.finderCut && !model.clockSeconds && !model.coverFlow && model.theme == .classic && model.shelfBadge && !model.realVisualizer
+            && !model.finderCut && !model.clockSeconds && !model.coverFlow && model.theme == .classic && model.shelfBadge && model.volumeNotice && !model.lyrics && !model.agentUsage && !model.realVisualizer
     }
 
     @ViewBuilder private var appearance: some View {
@@ -177,8 +183,8 @@ struct SettingsWidget: View {
     }
 
     @ViewBuilder private var privacy: some View {
-        note(tr("Tus datos se quedan en tu Mac: Dynamic Notch no tiene cuentas, anuncios ni estadísticas, y solo envía algo cuando tú lo pides (AirDrop, Notas). Solo se conecta a internet para la portada de la canción que suena en Spotify, para las tasas de cambio cuando escribes una divisa en la calculadora y, si lo dejas activado, para buscar versiones nuevas.",
-                "Your data stays on your Mac: Dynamic Notch has no accounts, ads or analytics, and only sends something when you ask (AirDrop, Notes). It only goes online for the artwork of the song playing in Spotify, for exchange rates when you type a currency in the calculator and, if you leave it on, to look for new versions."))
+        note(tr("Tus datos se quedan en tu Mac: Dynamic Notch no tiene cuentas, anuncios ni estadísticas, y solo envía algo cuando tú lo pides (AirDrop, Notas). Solo se conecta a internet para la portada de la canción que suena en Spotify, para las tasas de cambio cuando escribes una divisa en la calculadora, para las letras si las activas y, si lo dejas activado, para buscar versiones nuevas.",
+                "Your data stays on your Mac: Dynamic Notch has no accounts, ads or analytics, and only sends something when you ask (AirDrop, Notes). It only goes online for the artwork of the song playing in Spotify, for exchange rates when you type a currency in the calculator, for lyrics if you turn them on and, if you leave it on, to look for new versions."))
         option(tr("Buscar versiones nuevas", "Check for new versions"), isOn: Binding { model.updates.enabled } set: { model.updates.enabled = $0 })
         note(tr("Al abrir la app y una vez al día pregunta a GitHub cuál es la última versión y te avisa en Dynamic Notch. No envía tus datos ni instala nada.",
                 "When the app opens and once a day it asks GitHub for the latest version and tells you in Dynamic Notch. It doesn’t send your data or install anything."))
@@ -383,6 +389,70 @@ private struct TabSide: View {
         let placed = model.placeTab(tab, right: right, before: target)
         if !placed { refused = true; Task { try? await Task.sleep(for: .seconds(1.2)); refused = false } }
         return placed
+    }
+}
+
+/// One section of the Sistema tab, dragged to a new place.
+struct SystemSectionRow: View {
+    let model: IslandModel
+    let section: SystemSection
+    @State private var targeted = false
+
+    /// A dragged section ("system:<name>") lands before `target`, or last with nil.
+    static func drop(_ items: [String], model: IslandModel, before target: SystemSection?) -> Bool {
+        guard let raw = items.first, raw.hasPrefix("system:"),
+              let moved = SystemSection(rawValue: String(raw.dropFirst(7))) else { return false }
+        model.moveSection(moved, before: target)
+        return true
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: section.icon).font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.8)).frame(width: 18)
+            Text(section.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
+            Spacer()
+            Image(systemName: "line.3.horizontal")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.45))
+                .frame(width: 26, height: 22)
+                .help(tr("Arrastra para mover", "Drag to move"))
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 4)
+        .contentShape(Rectangle())
+        .background(.white.opacity(targeted ? 0.16 : 0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(alignment: .top) { // where the dragged section will land: just above this one
+            if targeted { Capsule().fill(.white.opacity(0.7)).frame(height: 2).offset(y: -3) }
+        }
+        .draggable("system:" + section.rawValue) {
+            Label(section.title, systemImage: section.icon)
+                .font(.system(size: 12, weight: .semibold))
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(.black.opacity(0.85), in: Capsule())
+                .foregroundStyle(.white)
+        }
+        .dropDestination(for: String.self) { items, _ in Self.drop(items, model: model, before: section) }
+            isTargeted: { targeted = $0 }
+        .accessibilityElement(children: .combine)
+        .accessibilityAction(named: tr("Subir", "Move up")) { model.nudgeSection(section, by: -1) }
+        .accessibilityAction(named: tr("Bajar", "Move down")) { model.nudgeSection(section, by: 1) }
+    }
+}
+
+/// Below the last section: dropped here, a section goes last.
+struct SystemSectionEnd: View {
+    let model: IslandModel
+    @State private var targeted = false
+
+    var body: some View {
+        Color.clear.frame(height: 18).contentShape(Rectangle())
+            .overlay(alignment: .top) {
+                if targeted { Capsule().fill(.white.opacity(0.7)).frame(height: 2).offset(y: -3) }
+            }
+            .dropDestination(for: String.self) { items, _ in SystemSectionRow.drop(items, model: model, before: nil) }
+                isTargeted: { targeted = $0 }
+            .accessibilityHidden(true)
     }
 }
 

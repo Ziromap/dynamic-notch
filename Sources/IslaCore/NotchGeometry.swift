@@ -2,8 +2,11 @@ import CoreGraphics
 
 /// Pure geometry for placing the island. Kept free of AppKit so it can be unit-tested.
 public enum NotchGeometry {
-    /// Island size on screens without a notch (external monitors).
-    public static let fallbackSize = CGSize(width: 190, height: 32)
+    /// Island size on screens without a notch (external monitors, Macs without one): a small pill floating
+    /// just under the top edge, like the camera of the newest MacBook Pro. The height includes the gap above it.
+    public static let fallbackSize = CGSize(width: 124, height: 24)
+    /// The see-through band above the floating pill.
+    public static let floatGap: CGFloat = 4
 
     /// The notch rect in screen coordinates, or nil if the screen has no notch.
     /// `leftWidth` / `rightWidth` are the widths of the usable menu-bar areas on each side of it

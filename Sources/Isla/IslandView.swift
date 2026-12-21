@@ -19,6 +19,8 @@ enum IslandMotion {
 struct IslandView: View {
     let model: IslandModel
     let notch: CGSize
+    /// No notch: the island is a pill floating this far under the top edge (`NotchGeometry.floatGap`).
+    var gap: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     // Expanded height range: IslandHeights, set in Ajustes (130–300 by default; longer content scrolls).
@@ -44,11 +46,16 @@ struct IslandView: View {
     static func panelSize(for notch: CGSize) -> CGSize {
         let tallest = IslandHeights(min: IslandHeights.minRange.lowerBound, max: IslandHeights.maxRange.upperBound)
         let size = expandedSize(for: notch, content: .infinity, heights: tallest)
-        return CGSize(width: size.width + 40, height: size.height + 16)
+        return CGSize(width: size.width + 40, height: size.height + 24) // + the floating card's drop (floatDrop)
     }
 
+    /// The floating card's tab row sits this much lower, clear of its rounded top (it has no notch to flank).
+    static func floatDrop(gap: CGFloat) -> CGFloat { gap > 0 ? 8 : 0 }
+
     private var expanded: CGSize {
-        return Self.expandedSize(for: notch, content: model.contentHeights[model.contentID], heights: model.heights)
+        var size = Self.expandedSize(for: notch, content: model.contentHeights[model.contentID], heights: model.heights)
+        size.height += Self.floatDrop(gap: gap)
+        return size
     }
 
     private var size: CGSize {
@@ -95,7 +102,7 @@ struct IslandView: View {
     }
 
     var body: some View {
-        let shape = IslandShape(baseHeight: notch.height)
+        let shape = IslandShape(baseHeight: notch.height, gap: gap)
         // The shape alone sets the size; content is an overlay, so its fixed expanded size can't hold
         // the island open while it shrinks (that made closing a dissolve instead of a shrink).
         // Glass under a black gradient, as on iOS 27: solid around the camera, clearer towards the bottom.
@@ -124,18 +131,21 @@ struct IslandView: View {
             .frame(width: size.width, height: size.height)
             .overlay(alignment: .top) {
             if model.expanded {
-                ExpandedContent(model: model, notch: notch,
-                                viewport: expanded.height - notch.height - Self.bodyTop - Self.bodyInset,
+                ExpandedContent(model: model, notch: notch, floatDrop: Self.floatDrop(gap: gap),
+                                viewport: expanded.height - Self.floatDrop(gap: gap) - notch.height - Self.bodyTop - Self.bodyInset,
                                 shortest: Self.expandedSize(for: notch, content: 0, heights: model.heights).height
                                     - notch.height - Self.bodyTop - Self.bodyInset)
                     .padding(.horizontal, IslandShape.maxEar)
+                    .padding(.top, Self.floatDrop(gap: gap))
                     // Fixed size: while the island shrinks the content is clipped, not re-laid out
                     // (re-layout changed its height mid-animation and cut the close short).
                     .frame(width: expanded.width, height: expanded.height, alignment: .top)
                     .transition(.island(reduceMotion: reduceMotion))
             } else if model.hasActivity {
-                CompactActivity(model: model, notchWidth: notch.width, side: CompactActivity.sideWidth(model))
-                    .frame(height: notch.height)
+                CompactActivity(model: model, notchWidth: notch.width, side: CompactActivity.sideWidth(model),
+                                artwork: min(22, notch.height - gap - 4))
+                    .frame(height: notch.height - gap)
+                    .padding(.top, gap)
                     .transition(.island(reduceMotion: reduceMotion))
             }
             }
@@ -149,7 +159,7 @@ struct IslandView: View {
             outline
                 .animation(.easeInOut(duration: 0.35), value: outline)
                 .padding(-4) // a step ahead of the stroke, even if a colour change lands mid-resize
-                .mask { IslandShape(baseHeight: notch.height, open: true).stroke(lineWidth: 2) }
+                .mask { IslandShape(baseHeight: notch.height, open: gap == 0, gap: gap).stroke(lineWidth: 2) }
                 .clipShape(shape)
                 // Open glass always gets the edge, like iOS, whatever the menu bar behind it.
                 // No ease of its own: it appears and goes with the island's spring, so it rides the bounce
@@ -157,7 +167,12 @@ struct IslandView: View {
                 .opacity(showsOutline || glass ? 1 : 0)
                 .allowsHitTesting(false)
         }
-        .contentShape(shape)
+        // Floating pill: the see-through band above it counts too (the pointer rests on the screen's top edge),
+        // with a fill too faint to see so macOS sends its events here and not to the menu bar.
+        .background(alignment: .top) {
+            if gap > 0 { Rectangle().fill(.black.opacity(0.02)).frame(height: gap + 1) }
+        }
+        .contentShape(gap > 0 ? AnyShape(Rectangle()) : AnyShape(shape))
         .onHover { model.hover($0) }
         // Only while closed: open, every click belongs to what's inside.
         .gesture(TapGesture().onEnded { model.click() }, including: model.expanded ? .subviews : .all)
@@ -231,6 +246,8 @@ extension AnyTransition {
 private struct ExpandedContent: View {
     let model: IslandModel
     let notch: CGSize
+    /// The floating card's lower tab row (IslandView.floatDrop): less room for what grows to the maximum.
+    var floatDrop: CGFloat = 0
     /// Height available to the tab's content.
     let viewport: CGFloat
     /// The viewport at the minimum height. Short content centers in this, not in `viewport`: that one
@@ -290,11 +307,20 @@ private struct ExpandedContent: View {
                     if model.alert == nil, model.drop == nil {
                         switch model.tab {
                         case .clipboard: ClipboardTools(model: model)
+                        case .battery:
+                            ToolButton(icon: model.arrangingSections ? "checkmark" : "arrow.up.arrow.down",
+                                       label: model.arrangingSections ? tr("Listo", "Done") : tr("Ordenar secciones", "Arrange sections")) {
+                                withAnimation(.spring(response: 0.35, dampingFraction: 1)) { model.arrangingSections.toggle() }
+                            }
                         case .shelf: ShelfTools(shelf: model.shelf)
                         case .music where model.media.nowPlaying != nil:
-                            ToolButton(icon: model.coverFlow ? "music.note" : "square.stack.fill",
-                                       label: model.coverFlow ? tr("Reproductor clásico", "Classic player") : tr("Ver carátulas", "Show covers")) {
-                                withAnimation(.spring(response: 0.4, dampingFraction: 1)) { model.coverFlow.toggle() }
+                            // Lyrics show in the classic player: asking for the covers puts the lyrics away.
+                            let covers = model.coverFlow && !model.lyrics
+                            ToolButton(icon: covers ? "music.note" : "square.stack.fill",
+                                       label: covers ? tr("Reproductor clásico", "Classic player") : tr("Ver carátulas", "Show covers")) {
+                                withAnimation(.spring(response: 0.4, dampingFraction: 1)) {
+                                    if covers { model.coverFlow = false } else { model.lyrics = false; model.coverFlow = true }
+                                }
                             }
                         default: EmptyView()
                         }
@@ -322,7 +348,11 @@ private struct ExpandedContent: View {
                     case .settings: SettingsWidget(model: model)
                     case .mirror: MirrorWidget(model: model)
                     case .calendar: CalendarWidget(calendar: model.calendar)
-                    case .music: MusicWidget(media: model.media, volume: model.volume, coverFlow: model.coverFlow)
+                    case .music: MusicWidget(media: model.media, volume: model.volume, coverFlow: model.coverFlow,
+                                            lyrics: model.lyrics ? model.lyricsStore : nil, toggleLyrics: { model.lyrics.toggle() },
+                                            // The island's maximum less the player row, the controls and their gaps.
+                                            lyricsHeight: max(60, model.heights.max - notch.height - IslandView.bodyTop
+                                                                  - IslandView.bodyInset - 46 - 30 - 20 - floatDrop))
                     case .stopwatch: StopwatchWidget(model: model)
                     case .timer: TimerWidget(model: model)
                     case .clipboard: ClipboardWidget(model: model)
@@ -330,11 +360,31 @@ private struct ExpandedContent: View {
                     case .notes: QuickNotesWidget(model: model, room: model.heights.max - notch.height - IslandView.bodyTop - IslandView.bodyInset)
                     case .tools: ToolsWidget(tools: model.tools)
                     case .battery:
+                        // The sections in your order (the tab's arrange button), a line between each.
+                        let sections = model.visibleSections
+                        Group {
+                        if model.arrangingSections {
+                            VStack(alignment: .leading, spacing: 6) {
+                                SectionTitle(tr("Arrastra para ordenar", "Drag to arrange"))
+                                ForEach(sections, id: \.self) { SystemSectionRow(model: model, section: $0) }
+                                SystemSectionEnd(model: model)
+                            }
+                        } else {
                         VStack(spacing: 6) {
-                            BatteryWidget(power: model.power)
-                            SectionDivider()
-                            StorageSection(storage: model.storage)
+                            ForEach(Array(sections.enumerated()), id: \.element) { index, section in
+                                if index > 0 { SectionDivider() }
+                                switch section {
+                                case .performance: PerformanceSection(performance: model.performance)
+                                case .agents: AgentSection(meter: model.agents, model: model)
+                                case .awake: KeepAwakeSection(awake: model.awake)
+                                case .batteries: BatteryWidget(power: model.power)
+                                case .storage: StorageSection(storage: model.storage)
+                                }
+                            }
                         }
+                        }
+                        }
+                        .onDisappear { model.arrangingSections = false } // closing the island or the tab ends it
                     }
                     }
                 }

@@ -8,6 +8,8 @@ struct CompactActivity: View {
     let notchWidth: CGFloat
     /// Width of each side, from `sideWidth`: worked out once by the island, so shape and content agree.
     let side: CGFloat
+    /// The cover's size: smaller in the floating pill, which is lower than a notch.
+    var artwork: CGFloat = 22
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Gap from the island's outer edge: about what's left above and below the 22 pt artwork in the 32 pt
@@ -44,7 +46,10 @@ struct CompactActivity: View {
         case let id where id.hasPrefix("event-"):
             trailing = model.calendar.soon.map { textWidth(CalendarWidget.until($0.start, now: Date())) } ?? 22
         case "shelf": trailing = textWidth("\(model.shelf.shelf.items.count)")
+        case "awake": trailing = textWidth(model.awake.length == nil ? "∞" : KeepAwake.countdownSample)
         case "music": trailing = 21
+        case let id where id.hasPrefix("inUse"): trailing = 16 // a dot or the microphone
+        case "volume": trailing = VolumeBar.width // just the bar: no percentage beside it
         default: trailing = 18 + textWidth("100%") // ring and level of a device notice
         }
         return max(22, trailing) + inset + 6 // content, outer inset, gap to the notch
@@ -60,6 +65,7 @@ struct CompactActivity: View {
     /// Priority: a notice (connect/charge) briefly wins, then the timer (it will interrupt you),
     /// then the stopwatch, an event about to start, then music.
     static func activity(_ model: IslandModel) -> String {
+        if case .volume = model.notice { return "volume" } // one id while you press: no swap at each step
         if let notice = model.notice { return "\(notice)" }
         return running(model).first ?? "music"
     }
@@ -72,6 +78,7 @@ struct CompactActivity: View {
         if let event = model.calendar.soon { all.append("event-\(event.id)") }
         if model.media.isPlaying { all.append("music") }
         if model.showsShelfCount { all.append("shelf") }
+        if model.awake.isOn { all.append("awake") } // last: it only says the screen stays on
         return all
     }
 
@@ -90,6 +97,7 @@ struct CompactActivity: View {
         case "stopwatch": .stopwatch
         case "music": .music
         case "shelf": .shelf
+        case "awake": .battery
         default: .calendar
         }
     }
@@ -99,6 +107,16 @@ struct CompactActivity: View {
         case .connected(let device): DeviceConnectedIcon(symbol: device.symbol)
         case .charging: Image(systemName: "bolt.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(.green)
                 .symbolEffect(.bounce, options: .nonRepeating, value: model.notice)
+        case .volume(let level):
+            Image(systemName: level == 0 ? "speaker.slash.fill" : "speaker.wave.3.fill", variableValue: Double(level) / 100)
+                .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                .contentTransition(.symbolEffect(.replace))
+        case .inUse(let camera, _):
+            // macOS's own colours: green for the camera, orange for the microphone.
+            Image(systemName: camera ? "video.fill" : "mic.fill")
+                .font(.system(size: 13, weight: .semibold)).foregroundStyle(camera ? .green : .orange)
+                .symbolEffect(.bounce, options: .nonRepeating, value: model.notice)
+                .accessibilityLabel(camera ? tr("Cámara en uso", "Camera in use") : tr("Micrófono en uso", "Microphone in use"))
         case nil:
             if let countdown = model.countdown {
                 // Like iOS: a small ring that empties as time runs out.
@@ -112,11 +130,14 @@ struct CompactActivity: View {
             } else if let event = model.calendar.soon {
                 Image(systemName: "calendar").font(.system(size: 13, weight: .semibold)).foregroundStyle(event.tint)
                     .symbolEffect(.bounce, options: .nonRepeating, value: event.id)
+            } else if activityID == "awake" {
+                Image(systemName: "cup.and.saucer.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
+                    .accessibilityLabel(tr("Mantener despierto", "Keep awake"))
             } else if activityID == "shelf" {
                 Image(systemName: "doc.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
                     .accessibilityLabel(tr("Archivos en el Estante", "Files on the Shelf"))
             } else {
-                Artwork(image: model.media.artwork, size: 22, radius: 6)
+                Artwork(image: model.media.artwork, size: artwork, radius: artwork * 0.27)
             }
         }
     }
@@ -129,6 +150,14 @@ struct CompactActivity: View {
                 LevelBadge(level: level)
             }
         case .charging(let percent): LevelBadge(level: percent, charging: true)
+        case .volume(let level): VolumeBar(level: level)
+        case .inUse(let camera, let mic):
+            if camera && mic {
+                Image(systemName: "mic.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(.orange)
+                    .accessibilityLabel(tr("Micrófono en uso", "Microphone in use"))
+            } else {
+                Circle().fill(camera ? Color.green : .orange).frame(width: 7, height: 7).accessibilityHidden(true)
+            }
         case nil where activityID.hasPrefix("event-"):
             if let event = model.calendar.soon {
                 // Steps on the event's own minute marks, without animating (same CPU reason as the digits).
@@ -149,6 +178,11 @@ struct CompactActivity: View {
                 .contentTransition(.numericText())
                 .accessibilityLabel(tr("\(model.shelf.shelf.items.count) \(model.shelf.shelf.items.count == 1 ? "archivo" : "archivos") en el Estante",
                                         "\(model.shelf.shelf.items.count) \(model.shelf.shelf.items.count == 1 ? "file" : "files") on the Shelf"))
+        case nil where activityID == "awake":
+            // The time left, by the second while it counts down (like the Timer activity).
+            model.awake.countdown()
+                .font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit()
+                .foregroundStyle(.white.opacity(0.85))
         case nil where activityID == "music":
             Waveform(colors: model.media.palette.isEmpty ? [model.media.tint] : model.media.palette, playing: model.media.isPlaying).frame(width: 21)
         case nil:
@@ -195,6 +229,7 @@ struct ActivityBubble: View {
         case "stopwatch": tr("Cronómetro en marcha", "Stopwatch running")
         case "music": tr("Reproduciendo: \(model.media.nowPlaying?.title ?? "")", "Now playing: \(model.media.nowPlaying?.title ?? "")")
         case "shelf": tr("\(model.shelf.shelf.items.count) en el Estante", "\(model.shelf.shelf.items.count) on the Shelf")
+        case "awake": tr("Mantener despierto", "Keep awake")
         default: tr("Próximo evento: \(model.calendar.soon?.title ?? "")", "Next event: \(model.calendar.soon?.title ?? "")")
         }
     }
@@ -210,10 +245,32 @@ struct ActivityBubble: View {
             Text("\(model.shelf.shelf.items.count)")
                 .font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit()
                 .foregroundStyle(.white.opacity(0.85))
+        case "awake":
+            Image(systemName: "cup.and.saucer.fill").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
         default:
             Image(systemName: "calendar").font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(model.calendar.soon?.tint ?? .white)
         }
+    }
+}
+
+/// The volume as a bar, like the iPhone's: it follows each key press.
+struct VolumeBar: View {
+    static let width: CGFloat = 40
+    let level: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Capsule().fill(.white.opacity(0.22))
+            .overlay(alignment: .leading) {
+                GeometryReader { box in
+                    Capsule().fill(.white).frame(width: box.size.width * CGFloat(level) / 100)
+                }
+            }
+            .frame(width: Self.width, height: 5)
+            .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.9), value: level)
+            .accessibilityElement()
+            .accessibilityLabel(tr("Volumen \(level) %", "Volume \(level)%"))
     }
 }
 
@@ -415,10 +472,16 @@ struct MusicWidget: View {
     let media: MediaMonitor
     let volume: SystemVolume
     var coverFlow = false
+    /// Turned on with the lyrics button: nil while off.
+    var lyrics: LyricsStore? = nil
+    var toggleLyrics: (() -> Void)? = nil
+    /// Height the lyrics may take: what's left of the island's maximum under the player.
+    var lyricsHeight: CGFloat = 120
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        if let now = media.nowPlaying, coverFlow {
+        // Lyrics take the covers' place, like Música's lyrics view: the player with the words under it.
+        if let now = media.nowPlaying, coverFlow, lyrics == nil {
             CoverFlowPlayer(media: media, now: now) { centredControls(now); permissionNote(now) }
                 .onAppear { media.resync(); media.readModes() }
         } else if let now = media.nowPlaying {
@@ -485,6 +548,7 @@ struct MusicWidget: View {
                 }
                 .animation(reduceMotion ? IslandMotion.reduced : .spring(response: 0.35, dampingFraction: 0.85),
                            value: now.trackKey)
+                if let lyrics { LyricsLines(store: lyrics, now: now, height: lyricsHeight) { media.seek(to: $0) } }
                 controlsRow(now)
                 permissionNote(now)
             }
@@ -525,11 +589,19 @@ extension MusicWidget {
                 ModeButton(symbol: mode == .one ? "repeat.1" : "repeat",
                            label: mode == .one ? tr("Repetir esta canción", "Repeat One") : tr("Repetir", "Repeat"), on: mode != .off) { media.cycleRepeat() }
             }
+            lyricsButton
             if let level = volume.level {
                 VolumeControl(level: level) { volume.set($0) }
             }
         }
     }
+    @ViewBuilder var lyricsButton: some View {
+        if let toggleLyrics {
+            ModeButton(symbol: "quote.bubble", label: tr("Letra (la busca en LRCLIB.net)", "Lyrics (looked up on LRCLIB.net)"),
+                       on: lyrics != nil, action: toggleLyrics)
+        }
+    }
+
     @ViewBuilder func permissionNote(_ now: NowPlaying) -> some View {
         if media.needsPermission {
             Text(tr("Permite a Dynamic Notch controlar \(now.player.displayName) en Ajustes › Privacidad y seguridad › Automatización",
@@ -564,6 +636,7 @@ extension MusicWidget {
                         ModeButton(symbol: mode == .one ? "repeat.1" : "repeat",
                                    label: mode == .one ? tr("Repetir esta canción", "Repeat One") : tr("Repetir", "Repeat"), on: mode != .off) { media.cycleRepeat() }
                     }
+                    lyricsButton
                 }
                 if let level = volume.level {
                     HStack { Spacer(); VolumeControl(level: level) { volume.set($0) } }
@@ -977,6 +1050,7 @@ struct ShelfTile: View {
                 else { Image(systemName: "doc.fill").font(.system(size: 26)).foregroundStyle(.white.opacity(0.5)) }
             }
             .frame(width: 48, height: 48)
+            .overlay { if model.shelf.converting.contains(url) { ProgressView().controlSize(.small) } }
             Text(url.lastPathComponent)
                 .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(.white.opacity(0.8))
@@ -1013,8 +1087,11 @@ struct ShelfTile: View {
     private var menu: [(String, () -> Void)] {
         [(tr("Abrir", "Open"), { NSWorkspace.shared.open(url) }),
          (tr("Mostrar en Finder", "Show in Finder"), { NSWorkspace.shared.activateFileViewerSelecting([url]) }),
-         (tr("Enviar por AirDrop", "Send with AirDrop"), { model.shelf.airDrop([url]) }),
-         (tr("Quitar del estante", "Remove from Shelf"), { model.shelf.remove(url) })]
+         (tr("Enviar por AirDrop", "Send with AirDrop"), { model.shelf.airDrop([url]) })]
+        + FileConversion.targets(for: url.pathExtension).map { ext in
+            (tr("Convertir a \(ext.uppercased())", "Convert to \(ext.uppercased())"), { model.shelf.convert(url, to: ext) })
+        }
+        + [(tr("Quitar del estante", "Remove from Shelf"), { model.shelf.remove(url) })]
     }
 }
 
