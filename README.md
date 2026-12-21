@@ -45,6 +45,10 @@ A menu bar app (no Dock icon) that blends into the notch and opens with an anima
 
 <p align="center"><img src="docs/en/drop.gif" width="680" alt="Drop zones for files: Shelf and AirDrop"></p>
 
+**No notch?** On displays without one, Dynamic Notch is a small pill in the menu bar. It hides while nothing is going on and drops down when you point at the top center or an alert comes in.
+
+<p align="center"><img src="docs/en/no-notch.gif" width="680" alt="On a display without a notch, the hidden pill drops down under the pointer, opens, then an AirPods alert brings it down on its own"></p>
+
 **Three themes:** Classic, Blur and Glass.
 
 <p align="center"><img src="docs/en/themes.gif" width="680" alt="Dynamic Notch in the Classic, Blur and Glass themes"></p>
@@ -71,7 +75,7 @@ A menu bar app (no Dock icon) that blends into the notch and opens with an anima
 
 The app opens by itself when you log in; you can turn that off from its menu in the menu bar (a square with a shape at the top, like the app icon), where **Quit** is too.
 
-**Requires** macOS 15 or later, on a Mac with a notch. The Blur and Glass themes need macOS 26.
+**Requires** macOS 15 or later; on a Mac without a notch, or on an external display, it shows as a pill. The Blur and Glass themes need macOS 26.
 
 ## Permissions
 

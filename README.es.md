@@ -45,6 +45,10 @@ Una app de barra de menú (sin icono en el Dock) que se funde con el notch y se 
 
 <p align="center"><img src="docs/soltar.gif" width="680" alt="Zonas para soltar archivos: Estante y AirDrop"></p>
 
+**¿Sin notch?** En pantallas sin notch, Dynamic Notch es una pequeña píldora en la barra de menús. Se oculta cuando no pasa nada y baja al acercar el puntero arriba al centro o cuando llega un aviso.
+
+<p align="center"><img src="docs/sin-notch.gif" width="680" alt="En una pantalla sin notch, la píldora oculta baja bajo el puntero, se abre y después un aviso de AirPods la hace bajar sola"></p>
+
 **Tres temas:** Clásico, Desenfoque y Cristal.
 
 <p align="center"><img src="docs/temas.gif" width="680" alt="Dynamic Notch con los temas Clásico, Desenfoque y Cristal"></p>
@@ -71,7 +75,7 @@ Una app de barra de menú (sin icono en el Dock) que se funde con el notch y se 
 
 La app se abre sola al iniciar sesión; puedes desactivarlo desde su menú en la barra de menú (un cuadrado con una forma arriba, como el icono de la app), donde también está **Salir**.
 
-**Requisitos:** macOS 15 o posterior, en un Mac con notch. Los temas Desenfoque y Cristal necesitan macOS 26.
+**Requisitos:** macOS 15 o posterior; en un Mac sin notch o en una pantalla externa se muestra como una píldora. Los temas Desenfoque y Cristal necesitan macOS 26.
 
 ## Permisos
 
