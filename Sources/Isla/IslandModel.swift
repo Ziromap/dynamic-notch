@@ -91,6 +91,8 @@ enum IslandNotice: Equatable {
 /// Takes over the expanded island for a few seconds.
 enum IslandAlert: Equatable {
     case timerDone
+    /// A focus phase ended; what comes next, and its minutes.
+    case focus(Focus.Phase, minutes: Int)
     case cleanable(bytes: Int64)
     case lowBattery(name: String, symbol: String, percent: Int)
     /// A Calendar event starts in 5 minutes: countdown, and a way in if it's a video call.
@@ -111,6 +113,9 @@ final class IslandModel {
                 mirrorChosen = false // reopening on Espejo shows "Verme", never the camera
                 shelf.selected = [] // a selection lasts while the Shelf is open, not across openings
                 tools.releaseIsland() // closed some other way (a shortcut, the menu): the hold is over
+                endPick()
+                if let previous = pickReturn, tab == .clipboard { tab = previous } // the shortcut brought you here
+                pickReturn = nil
                 // Ajustes is somewhere you go, not where the island should reopen as you sweep past the notch.
                 if tab == .settings { tab = beforeSettings.flatMap { visibleTabs.contains($0) ? $0 : nil } ?? visibleTabs[0] }
                 openOnLiveActivity()
@@ -125,7 +130,7 @@ final class IslandModel {
     @ObservationIgnored private var userOpened = false
     /// The pointer is keeping the island open: in click mode only once you clicked it.
     private var held: Bool { hovering && (userOpened || !openOnClick) }
-    var tab = IslandTab.clock { didSet { updateCamera(); if tab != oldValue { shelf.selected = [] } } }
+    var tab = IslandTab.clock { didSet { updateCamera(); if tab != oldValue { shelf.selected = []; pickReturn = nil; endPick() } } }
     /// You chose to see yourself since the island last opened ("Verme", or picking Espejo).
     private(set) var mirrorChosen = false { didSet { updateCamera() } }
     /// Set by the app while a full-screen app hides the island.
@@ -147,7 +152,7 @@ final class IslandModel {
     func peek(_ tab: IslandTab, for seconds: Double, restore: Bool = false) {
         guard !hiddenForFullScreen else { return } // the island is hidden: nothing would show
         // A peek over a peek goes back to the tab you had before the first one.
-        let previous = peekReturn ?? self.tab
+        let previous = peekReturn ?? pickReturn ?? self.tab
         peekReturn = previous
         select(tab)
         expanded = true
@@ -247,7 +252,7 @@ final class IslandModel {
         else if visible, !rightTabs.contains(tab), rowSides.left.count >= 6 { rightTabs.insert(tab) }
         if visible { hiddenTabs.remove(tab) }
         else if visibleTabs.count > 1 { hiddenTabs.insert(tab) } // one tab always stays
-        if hiddenTabs.contains(.clipboard) { clipboard.clear() } // hidden clipboard: nothing kept, nothing recorded
+        if hiddenTabs.contains(.clipboard) { clearClipboard() } // hidden clipboard: only what you pinned is kept, nothing recorded
         saveTabs()
     }
 
@@ -270,6 +275,15 @@ final class IslandModel {
         didSet { save(showClipboardOnCopy, "showClipboardOnCopy") }
     }
 
+    /// Choosing a copy with ⌃⌥V also pastes it. Off by default: it needs Accessibility permission.
+    var pasteDirectly = IslandModel.option("pasteDirectly", default: false) {
+        didSet { save(pasteDirectly, "pasteDirectly"); if pasteDirectly { PasteKey.ask() } }
+    }
+    /// The clipboard history is still there after quitting. Off by default: it's then written to disk.
+    var rememberClipboard = IslandModel.option("rememberClipboard", default: false) {
+        didSet { save(rememberClipboard, "rememberClipboard"); saveClipboard(now: true); if !rememberClipboard { ClipboardFile.forgetLeftovers() } }
+    }
+
     /// ⌃⌥V clipboard · ⌃⌥S Finder selection to the shelf · ⌃⌥A Finder selection by AirDrop.
     var globalShortcuts = IslandModel.option("globalShortcuts", default: true) {
         didSet { save(globalShortcuts, "globalShortcuts"); applyShortcuts() }
@@ -285,7 +299,7 @@ final class IslandModel {
     func applyShortcuts() {
         guard globalShortcuts else { hotKeys.set([]); return }
         hotKeys.set([
-            (kVK_ANSI_V, { [weak self] in self?.peek(.clipboard, for: 6, restore: true) }),
+            (kVK_ANSI_V, { [weak self] in self?.pickClipboard() }),
             (kVK_ANSI_S, { [weak self] in
                 Task {
                     let files = await HotKeys.finderSelection()
@@ -357,7 +371,7 @@ final class IslandModel {
         }
         tabHoverTask?.cancel()
         tabHoverTarget = nil
-        guard hoverTabs, tab != self.tab, !welcome else { return } // the welcome stays until you click
+        guard hoverTabs, tab != self.tab, !welcome, !picking else { return } // the welcome and a search stay until you click
         // The island opening with the pointer already over a tab isn't pointing at it: hover only counts once
         // the island has finished opening (the row slides in under a pointer still on its way down) and the
         // pointer has moved since, so reaching for the notch doesn't flip the tab you wanted.
@@ -370,7 +384,7 @@ final class IslandModel {
         tabHoverTarget = tab
         tabHoverTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(180))
-            guard !Task.isCancelled, let self, self.expanded, self.alert == nil, self.drop == nil else { return }
+            guard !Task.isCancelled, let self, self.expanded, self.alert == nil, self.drop == nil, !self.picking else { return }
             self.tabHoverTarget = nil
             // Pointing at Espejo shows its "Verme" button; only pressing it turns the camera on.
             if tab == .mirror { self.mirrorChosen = false }
@@ -453,9 +467,13 @@ final class IslandModel {
     private func show(tab: IslandTab) { if !hiddenTabs.contains(tab) { self.tab = tab } }
     var stopwatch = Stopwatch()
     var countdown: Countdown?
-    var alert: IslandAlert? { didSet { updateCamera() } }
+    /// The focus session, if one is on; `countdown` is its clock.
+    private(set) var focus: Focus?
+    var alert: IslandAlert? { didSet { updateCamera(); if alert != nil { endPick() } } }
     var notice: IslandNotice?
-    var clipboard = ClipboardHistory()
+    var clipboard = ClipboardHistory() {
+        didSet { saveClipboard(); if picking { updatePick() } }
+    }
     var justCopied: UUID?
     let power = PowerMonitor()
     let media = MediaMonitor()
@@ -483,10 +501,10 @@ final class IslandModel {
     let notes = QuickNotes()
     let tools = ToolsModel()
     /// Kept open with the pointer away: a clean in progress, or a color being picked in Herramientas.
-    var heldOpen: Bool { storage.holdsIsland || tools.holdsIsland || shelf.busy } // a Shelf conversion: see its result
+    var heldOpen: Bool { storage.holdsIsland || tools.holdsIsland || shelf.busy || picking } // a Shelf conversion: see its result
     let updates = UpdateChecker()
     /// Where a file being dragged over the island would land; nil when nothing is being dragged.
-    var drop: DropZone? { didSet { updateCamera() } }
+    var drop: DropZone? { didSet { updateCamera(); if drop != nil { endPick() } } }
     /// A shelf file is being dragged out: the island ignores it as a drop (it would flicker under the cursor).
     @ObservationIgnored var draggingOut = false
     /// A drop was accepted and its files are still loading: a late "exited" mustn't close the island.
@@ -525,6 +543,16 @@ final class IslandModel {
 
     init() {
         loadTabs()
+        let saved = ClipboardFile.load()
+        savedClipboard = saved.map(Self.clipKey)
+        clipboard = ClipboardHistory(restoring: rememberClipboard ? saved : saved.filter(\.pinned))
+        saveClipboard(now: true) // the file still held history you no longer keep (the app died before clearing it)
+        Task { [weak self] in // one at a time: many big images at once would take a lot of memory
+            for item in saved { await self?.loadThumbnail(item) }
+        }
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.saveClipboard(now: true); ClipboardFile.flush() }
+        }
         // shortcut: polls the pasteboard every second (macOS has no change notification); cost is one integer read.
         Task { [weak self] in
             while !Task.isCancelled {
@@ -649,6 +677,7 @@ final class IslandModel {
         // for a pointer it already thinks left, so the next mouse moves say when it really goes.
         if !inside, !force, expanded, hovering, cursorInIsland() { return watchForExit() }
         hovering = inside
+        if !inside, picking, !force { return } // you're typing: it closes on ↩, ⎋ or a click elsewhere
         hoverTask?.cancel()
         if inside { tools.pointerEntered() }
         guard inside else {
@@ -871,22 +900,111 @@ final class IslandModel {
     // MARK: Timer
 
     func startTimer(minutes: Int) {
-        let duration = TimeInterval(minutes * 60)
         if alert == .timerDone { alert = nil }
-        countdown = Countdown(duration: duration, from: .now)
-        countdownTask?.cancel()
-        countdownTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(duration))
-            guard !Task.isCancelled, let self else { return }
-            self.countdown = nil
-            self.show(tab: .timer)
-            self.present(.timerDone, sound: "Glass")
+        dropFocusAlerts()
+        focus = nil
+        run(Countdown(duration: TimeInterval(minutes * 60), from: .now)) { [weak self] in
+            self?.show(tab: .timer)
+            self?.present(.timerDone, sound: "Glass")
         }
     }
 
+    private func run(_ countdown: Countdown, done: @escaping @MainActor () -> Void) {
+        self.countdown = countdown
+        countdownTask?.cancel()
+        countdownTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(countdown.remaining(at: .now)))
+            guard !Task.isCancelled, let self else { return }
+            self.countdown = nil
+            done()
+        }
+    }
+
+    /// Ends the timer, or the whole focus session.
     func cancelTimer() {
         countdownTask?.cancel()
         countdown = nil
+        focus = nil
+        dropFocusAlerts()
+    }
+
+    // MARK: Focus (Pomodoro)
+
+    func startFocus(_ plan: Focus.Plan) {
+        focus = Focus(plan)
+        resumeFocus()
+    }
+
+    /// Starts the phase that's waiting, or goes on from the pause.
+    func resumeFocus() {
+        dropFocusAlerts()
+        guard let focus, countdown == nil else { return }
+        let countdown = focus.countdown(at: .now)
+        self.focus?.paused = nil
+        run(countdown) { [weak self] in self?.focusPhaseEnded(late: Date.now.timeIntervalSince(countdown.endsAt)) }
+    }
+
+    func pauseFocus() {
+        guard focus != nil, let countdown else { return }
+        focus?.paused = countdown.remaining(at: .now)
+        countdownTask?.cancel()
+        self.countdown = nil
+    }
+
+    /// The session moved on: its last alert, on screen or waiting its turn, no longer holds.
+    private func dropFocusAlerts() {
+        queuedAlerts.removeAll { if case .focus = $0.alert { true } else { false } }
+        if case .focus = alert { alert = nil }
+    }
+
+    /// Ends the rest early; the next round starts now.
+    func skipRest() {
+        guard let phase = focus?.phase, phase != .work else { return }
+        countdownTask?.cancel()
+        countdown = nil
+        _ = focus?.finish()
+        resumeFocus()
+    }
+
+    /// A rest starts by itself; work waits for you, so nothing runs (or counts) while you're away.
+    private func focusPhaseEnded(late: TimeInterval) {
+        guard var focus else { return }
+        let wasWork = focus.phase == .work
+        let completed = focus.finish(late: late)
+        self.focus = focus
+        if completed {
+            refreshFocuses() // the day may have changed since the tab showed
+            let count = focusesToday + 1
+            if !focusDemo { UserDefaults.standard.set([Self.focusDay: count], forKey: "focusesToday") } // only today's is kept
+            focusesToday = count
+            resumeFocus()
+        }
+        guard completed || !wasWork else { return } // slept through: it just waits in the tab
+        dropFocusAlerts() // the pointer left on the last one would keep this one waiting
+        show(tab: .timer)
+        present(.focus(focus.phase, minutes: focus.plan.minutes(focus.phase)), sound: "Glass", for: 8)
+    }
+
+    private(set) var focusesToday = 0
+    /// Read when the tab shows: the day may have changed since.
+    func refreshFocuses() {
+        focusesToday = (UserDefaults.standard.dictionary(forKey: "focusesToday")?[Self.focusDay] as? Int) ?? 0
+    }
+    /// Your day, not UTC's (what .iso8601 uses on its own).
+    private static var focusDay: String { Date.now.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day()) }
+    @ObservationIgnored private var focusDemo = false
+
+    /// QA: a session in a given state, nothing saved: work, rest, paused, waiting, alert.
+    func demoFocus(_ state: String) {
+        focusDemo = true
+        var demo = Focus(.classic)
+        _ = demo.finish()
+        if state != "rest" { _ = demo.finish() }
+        if state == "rest" { demo.paused = 200 } else if state != "waiting" { demo.paused = 1122 }
+        focus = demo
+        focusesToday = 3
+        if state == "work" || state == "rest" { resumeFocus() }
+        if state == "alert" { present(.focus(.rest, minutes: 5), sound: "", for: 60) }
     }
 
     // MARK: Clipboard
@@ -919,22 +1037,149 @@ final class IslandModel {
     @discardableResult
     private func record(_ content: ClipContent) -> Bool {
         guard let item = clipboard.add(content) else { return false }
-        if case .image(let data, _) = content, thumbnails[item.id] == nil {
-            // Decoding a big image takes a moment: do it off the main thread.
-            Task { [weak self] in
-                let image = await Task.detached(priority: .userInitiated) { Self.thumbnail(of: data) }.value
-                guard let self, let image, self.clipboard.items.contains(where: { $0.id == item.id }) else { return }
-                self.thumbnails[item.id] = NSImage(cgImage: image, size: .zero)
-            }
-        }
+        Task { [weak self] in await self?.loadThumbnail(item) }
+        dropThumbnails()
+        return true
+    }
+
+    private func loadThumbnail(_ item: ClipItem) async {
+        guard case .image(let data, _) = item.content, thumbnails[item.id] == nil else { return }
+        // Decoding a big image takes a moment: do it off the main thread.
+        let image = await Task.detached(priority: .userInitiated) { Self.thumbnail(of: data) }.value
+        guard let image, clipboard.items.contains(where: { $0.id == item.id }) else { return }
+        thumbnails[item.id] = NSImage(cgImage: image, size: .zero)
+    }
+
+    private func dropThumbnails() {
         let ids = Set(clipboard.items.map(\.id))
         thumbnails = thumbnails.filter { ids.contains($0.key) }
-        return true
     }
 
     func clearClipboard() {
         clipboard.clear()
-        thumbnails = [:]
+        saveClipboard(now: true)
+        ClipboardFile.forgetLeftovers()
+        dropThumbnails()
+    }
+
+    func togglePin(_ item: ClipItem) { if !clipboard.togglePin(item.id) { NSSound.beep() } }
+
+    func remove(_ item: ClipItem) {
+        clipboard.remove(item.id)
+        saveClipboard(now: true)
+        dropThumbnails()
+    }
+
+    private var clipboardToSave: [ClipItem] { rememberClipboard ? clipboard.items : clipboard.items.filter(\.pinned) }
+    /// What's in the file, so a copy that doesn't change it (nothing pinned, not remembering) writes nothing.
+    @ObservationIgnored private var savedClipboard: [String] = []
+    @ObservationIgnored private var saveTask: Task<Void, Never>?
+    private static func clipKey(_ item: ClipItem) -> String { "\(item.id) \(item.pinned)" }
+
+    /// A second after the last change; at once when something is to be forgotten, or when quitting.
+    private func saveClipboard(now: Bool = false) {
+        saveTask?.cancel()
+        let write = { [weak self] in
+            guard let self else { return }
+            let items = self.clipboardToSave, keys = items.map(Self.clipKey)
+            guard keys != self.savedClipboard else { return }
+            self.savedClipboard = keys
+            ClipboardFile.save(items) { [weak self] in self?.savedClipboard = ["failed"] } // tried again at the next change
+        }
+        guard !now else { return write() }
+        saveTask = Task {
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { write() }
+        }
+    }
+
+    // MARK: Picking a copy (⌃⌥V)
+
+    /// Searching the clipboard with the keyboard: type to filter, ↑ ↓ to choose, ↩ to copy (or paste), ⎋ to leave.
+    private(set) var picking = false
+    var pickQuery = "" { didSet { if picking, pickQuery != oldValue { pickIndex = 0; updatePick() } } }
+    private(set) var pickResults: [ClipItem] = []
+    private(set) var pickIndex = 0
+    /// The tab to go back to, when picking opened the island.
+    @ObservationIgnored private var pickReturn: IslandTab?
+
+    /// ⌃⌥V, or Buscar in the tab. Again, it closes.
+    func pickClipboard() {
+        guard !picking else { return cancelPick() }
+        guard !hiddenForFullScreen, drop == nil, !welcome, !hiddenTabs.contains(.clipboard) else { return NSSound.beep() }
+        alert = nil // you asked for this; one waiting its turn still comes
+        let previous = expanded ? peekReturn ?? pickReturn : tab
+        peekTask?.cancel()
+        hoverTask?.cancel() // a file just dropped on the Shelf would close the island in a moment
+        peekReturn = nil
+        select(.clipboard)
+        expanded = true
+        pickReturn = previous
+        picking = true
+        pickIndex = 0
+        updatePick()
+        onHoverExpandedChange?(true)
+    }
+
+    private func updatePick() {
+        pickResults = clipboard.search(pickQuery, imageName: tr("Imagen", "Image"))
+        pickIndex = max(0, min(pickIndex, pickResults.count - 1))
+    }
+
+    func movePick(_ offset: Int) {
+        pickIndex = max(0, min(pickIndex + offset, pickResults.count - 1))
+        // The keyboard stays in the search field, so VoiceOver has to be told.
+        if pickResults.indices.contains(pickIndex) { AccessibilityNotification.Announcement(pickResults[pickIndex].accessibilityText).post() }
+    }
+
+    func choosePicked() { if pickResults.indices.contains(pickIndex) { choose(pickResults[pickIndex]) } }
+
+    /// Copies it and gives the keyboard back; with "paste directly" on, also pastes it where you were typing.
+    func choose(_ item: ClipItem) {
+        copy(item)
+        guard pasteDirectly, PasteKey.allowed else {
+            endPick()
+            onHoverExpandedChange?(false) // ready for your ⌘V, even with the pointer up here
+            return peek(.clipboard, for: 0.9) // "Copiado", then it closes and goes back to the tab you had
+        }
+        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        expanded = false
+        Task {
+            try? await Task.sleep(for: .milliseconds(150)) // your app's window has to be key again
+            // Switched apps meanwhile: it's copied, but not pasted where you didn't mean.
+            if NSWorkspace.shared.frontmostApplication?.processIdentifier == front { PasteKey.press() }
+        }
+    }
+
+    /// ⎋, ⌃⌥V again, or the keyboard went elsewhere. Open under the pointer because you clicked it, it stays.
+    func cancelPick() {
+        guard picking else { return }
+        if held { endPick() } else { expanded = false }
+    }
+
+    private func endPick() {
+        guard picking else { return }
+        picking = false
+        pickQuery = ""
+        pickResults = []
+        if !hovering || !expanded { onHoverExpandedChange?(false) }
+        // Still open with no pointer on it (VoiceOver chose another tab): nothing else would close it.
+        guard expanded, !hovering, alert == nil, drop == nil else { return }
+        peekTask?.cancel()
+        peekTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(6))
+            guard !Task.isCancelled, let self, !self.hovering, self.alert == nil, self.drop == nil, !self.heldOpen else { return }
+            self.expanded = false
+        }
+    }
+
+    /// QA: the picker as it looks, without taking the keyboard.
+    func demoPick(_ query: String) {
+        select(.clipboard)
+        picking = true
+        pickQuery = query
+        updatePick()
+        expanded = true
     }
 
     func copy(_ item: ClipItem) {

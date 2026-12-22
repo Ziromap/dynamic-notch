@@ -63,7 +63,7 @@ Una app de barra de menú (sin icono en el Dock) que se funde con el notch y se 
 
 - **Música:** portada, controles, barra de progreso, visualizador con los colores de la portada (Música y Spotify), letras sincronizadas (de LRCLIB, apagadas hasta que las actives), o la vista Carátulas para recorrer los álbumes de la lista.
 - **Actividades en vivo junto al notch:** música, cronómetro, temporizador, próximo evento, estante, Mantener despierto, volumen y cámara o micrófono en uso; hasta 3 a la vez, como en iOS.
-- **Pestañas:** reloj, calendario y recordatorios, cronómetro, temporizador, portapapeles, estante de archivos (con AirDrop), batería (Mac, AirPods y otros dispositivos), sistema, espejo (cámara) y notas rápidas que se guardan en Notas.
+- **Pestañas:** reloj, calendario y recordatorios, cronómetro, temporizador (con Enfoque, tipo Pomodoro: 25 + 5 o 50 + 10, cuatro rondas), portapapeles, estante de archivos (con AirDrop), batería (Mac, AirPods y otros dispositivos), sistema, espejo (cámara) y notas rápidas que se guardan en Notas.
 - **Sistema:** CPU y memoria con las apps que más usan, Mantener despierto (1 h, 2 h o sin límite, con cuenta atrás junto al notch), el uso de Claude Code y Codex (apagado hasta que lo actives; se lee de sus registros locales y no se envía nada), baterías y almacenamiento, en el orden que elijas.
 - **Estante:** haz clic en los archivos para seleccionarlos (⇧ para un rango, ⌘A para todos) y envíalos por AirDrop o conviértelos de una vez: imágenes a JPG, PNG, HEIC o PDF, y vídeos a MP4 o a audio M4A. En iconos o en lista con el nombre completo.
 - **¿Sin notch?** En otras pantallas Dynamic Notch es una pequeña píldora en la barra de menús que se oculta cuando no pasa nada y baja al acercar el puntero arriba al centro.
@@ -91,7 +91,7 @@ Cada permiso se pide solo cuando usas la función que lo necesita:
 | Grabación de audio del sistema | Mover el visualizador al ritmo de la música. No graba nada |
 | Calendarios y Recordatorios | Tu próximo evento y los recordatorios de hoy |
 | Cámara | La pestaña Espejo. No graba nada |
-| Accesibilidad | Solo si activas cortar y pegar archivos con ⌘X / ⌘V en Finder |
+| Accesibilidad | Solo si activas cortar y pegar archivos con ⌘X / ⌘V en Finder, o pegar directamente desde la búsqueda del portapapeles |
 
 La pestaña Sistema puede liberar espacio borrando cachés que se vuelven a crear solas (navegadores, Xcode, npm…). Siempre te muestra qué va a borrar y te pregunta antes.
 

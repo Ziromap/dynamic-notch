@@ -74,3 +74,50 @@ private let t0 = Date(timeIntervalSinceReferenceDate: 1000)
     #expect(!ClipboardHistory.shouldRecord(types: ["public.utf8-plain-text", "org.nspasteboard.ConcealedType"]))
     #expect(!ClipboardHistory.shouldRecord(types: ["public.utf8-plain-text", "com.apple.is-remote-clipboard"]))
 }
+
+@Test func clipboardPinsOutliveTheLimitAndClearing() {
+    var history = ClipboardHistory(limit: 2)
+    let pin = history.add(.text("fijado"))!
+    history.togglePin(pin.id)
+    for text in ["a", "b", "c"] { history.add(.text(text)) }
+    #expect(history.items.map(\.content) == [.text("c"), .text("b"), .text("fijado")])
+    let again = history.add(.text("fijado"))
+    #expect(again?.pinned == true) // copied again: moved up, still pinned
+    history.clear()
+    #expect(history.items.map(\.id) == [pin.id])
+    history.togglePin(pin.id) // unpinned, it goes with the rest
+    history.clear()
+    #expect(history.items.isEmpty)
+}
+
+@Test func clipboardPinnedImagesLeaveRoomForNewOnes() {
+    var history = ClipboardHistory()
+    let images = (0..<3).map { history.add(.image(Data(repeating: UInt8($0), count: 7_000_000), type: "public.png"))! }
+    history.togglePin(images[0].id)
+    history.togglePin(images[1].id)
+    let third = history.togglePin(images[2].id)
+    #expect(!third)
+    #expect(history.items.count(where: \.pinned) == 2)
+}
+
+@Test func clipboardSearch() {
+    var history = ClipboardHistory()
+    let old = history.add(.text("Reunión del lunes"))!
+    history.add(.image(Data([1]), type: "public.png"))
+    history.add(.text("reunion con Ana"))
+    history.togglePin(old.id)
+    #expect(history.search("REUNION", imageName: "Imagen").map(\.content) == [.text("Reunión del lunes"), .text("reunion con Ana")])
+    #expect(history.search("imag", imageName: "Imagen").count == 1)
+    #expect(history.search(" ", imageName: "Imagen").first?.id == old.id)
+    #expect(history.search("nada", imageName: "Imagen").isEmpty)
+}
+
+@Test func clipboardSurvivesSaving() throws {
+    var history = ClipboardHistory()
+    history.add(.image(Data([1, 2]), type: "public.png"))
+    let pin = history.add(.text("a"))!
+    history.togglePin(pin.id)
+    let saved = try PropertyListEncoder().encode(history.items)
+    let restored = ClipboardHistory(restoring: try PropertyListDecoder().decode([ClipItem].self, from: saved))
+    #expect(restored == history)
+}

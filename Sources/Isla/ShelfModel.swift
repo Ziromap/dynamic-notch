@@ -21,6 +21,8 @@ final class ShelfModel {
     var selected: Set<URL> = []
     /// Where a ⇧-click range starts: the last file clicked.
     @ObservationIgnored private var anchor: URL?
+    /// The selection before the last click, for a click that turns out to be a double click.
+    @ObservationIgnored private var beforeClick: (url: URL, selected: Set<URL>, anchor: URL?)?
     /// A conversion of several files: how many are done, of how many.
     private(set) var batch: (done: Int, total: Int)?
     /// Converting something: the island stays open to show it. `onIdle` says when that's over.
@@ -46,9 +48,18 @@ final class ShelfModel {
 
     /// A click toggles a file; ⇧-click adds every file from the last one clicked.
     func click(_ url: URL, range: Bool) {
+        beforeClick = (url, selected, anchor)
         if range, let anchor { selected.formUnion(shelf.range(from: anchor, to: url)) }
         else if selected.remove(url) == nil { selected.insert(url) }
         anchor = url
+    }
+
+    /// Undoes the last click if it was on `url`; files that left the Shelf since then stay out.
+    func undoClick(_ url: URL) {
+        guard let before = beforeClick, before.url == url else { return }
+        selected = before.selected.intersection(shelf.items)
+        anchor = before.anchor
+        beforeClick = nil
     }
 
     func selectAll() { selected = Set(shelf.items) }

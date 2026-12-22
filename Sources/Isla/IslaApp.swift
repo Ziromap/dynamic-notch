@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import IslaCore
 import ServiceManagement
 import SwiftUI
@@ -197,6 +198,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if env["ISLA_STOPWATCH"] != nil { model.toggleStopwatch() }
         if env["ISLA_TIMER"] != nil { model.startTimer(minutes: 5) }
+        if let state = env["ISLA_FOCUS"] { model.demoFocus(state) }
         if env["ISLA_MUSIC"] != nil { model.media.demo() }
         if let minutes = env["ISLA_AWAKE"].flatMap(Double.init) { model.awake.start(for: minutes * 60) }
         if env["ISLA_AI"] != nil { model.agents.demo() } // with ISLA_PERF; turn the section on with defaults
@@ -219,6 +221,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                          tr("Hola equipo,\nos comparto el resumen de la semana.\nRevisen los puntos pendientes.",
                             "Hi team,\nhere is this week's summary.\nPlease review the open items.")] {
                 _ = model.clipboard.add(.text(text))
+            }
+            if let pick = env["ISLA_CLIPBOARD"], pick.hasPrefix("pick") { // "pick" or "pick:query": the search, without the keyboard
+                for text in ["#1D4ED8", tr("Factura 2026-118", "Invoice 2026-118"), "npm run build",
+                             tr("Gracias, quedo atento a tus comentarios.", "Thanks, looking forward to your comments.")] {
+                    if let item = model.clipboard.add(.text(text)), text.hasPrefix("#") { model.togglePin(item) }
+                }
+                model.demoPick(String(pick.dropFirst(5)))
             }
         }
         if let tools = env["ISLA_TOOLS"] { // QA, nothing saved: calculator (examples), result, colors
@@ -348,7 +357,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.onHoverExpandedChange = { [weak self] open in self?.setKeyboardFocus(open) }
         model.onExitWatch = { [weak self] on in self?.panel.acceptsMouseMovedEvents = on }
         panel.allowsKey = { [weak model] in
-            guard let model else { return false }
+            guard let model, env["ISLA_CLIPBOARD"]?.hasPrefix("pick") != true else { return false }
             return model.expanded && !model.hiddenForFullScreen
         }
         if let seconds = env["ISLA_TOOLS_TOUR"].flatMap(Double.init) { // README: the four tools in turn, demo data
@@ -377,6 +386,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                               width: size.width, height: size.height)
             return rect.contains(NSEvent.mouseLocation)
         }
+        panel.picking = { [weak model] in model?.picking ?? false }
+        panel.onPickKey = { [weak model] key in
+            guard let model else { return false }
+            switch Int(key) {
+            case kVK_DownArrow: model.movePick(1)
+            case kVK_UpArrow: model.movePick(-1)
+            case kVK_Return, kVK_ANSI_KeypadEnter: model.choosePicked()
+            case kVK_Escape: model.cancelPick()
+            default: return false
+            }
+            return true
+        }
+        panel.onResignKey = { [weak model] in model?.cancelPick() }
         panel.onArrow = { [weak model] offset in model?.selectTab(offset: offset) }
         panel.onOtherKey = { [weak self] in self?.setKeyboardFocus(false) }
         panel.onSelectAll = { [weak model] in
@@ -526,6 +548,11 @@ final class IslandPanel: NSPanel {
     var onArrow: ((Int) -> Void)?
     /// A key that isn't for the island means you meant to type elsewhere: give the keyboard back.
     var onOtherKey: (() -> Void)?
+    /// Searching the clipboard: its keys (↑ ↓ ↩ ⎋) come first, the rest go to the search field.
+    var picking: () -> Bool = { false }
+    var onPickKey: ((UInt16) -> Bool)?
+    var onResignKey: (() -> Void)?
+    override func resignKey() { super.resignKey(); onResignKey?() }
     /// ⌘A: true when it was used (the Shelf is open with files), so it isn't handed back to your app.
     var onSelectAll: (() -> Bool)?
 
@@ -557,8 +584,12 @@ final class IslandPanel: NSPanel {
         // key first, so that same click puts the cursor there.
         if event.type == .leftMouseDown, !isKeyWindow, allowsKey(),
            [contentView?.hitTest(event.locationInWindow)].contains(where: { $0 is NSTextView || $0 is NSTextField }) { makeKey() }
+        // Not while an input method is composing (Japanese, accents): ↩ and the arrows are its own then.
+        if event.type == .keyDown, picking(), (firstResponder as? NSTextView)?.hasMarkedText() != true,
+           event.modifierFlags.intersection([.command, .option, .shift, .control]).isEmpty,
+           onPickKey?(event.keyCode) == true { return }
         // Typing in a note: every key goes to it.
-        guard event.type == .keyDown || event.type == .flagsChanged, !(firstResponder is NSTextView) else {
+        guard event.type == .keyDown || event.type == .flagsChanged, !(firstResponder is NSTextView), !picking() else {
             return super.sendEvent(event)
         }
         let bare = event.modifierFlags.intersection([.command, .option, .shift, .control]).isEmpty
@@ -574,7 +605,7 @@ final class IslandPanel: NSPanel {
     /// Shortcuts are matched before `sendEvent`. In a note, ⌘H / ⌘Q / ⌘W / ⌘M would hide or quit the island
     /// (no Dock icon to bring it back): stopped. Outside a note, a shortcut was meant for your app.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        guard firstResponder is NSTextView else {
+        guard firstResponder is NSTextView || picking() else {
             if event.modifierFlags.intersection([.command, .option, .shift, .control]) == .command,
                event.charactersIgnoringModifiers?.lowercased() == "a", onSelectAll?() == true { return true } // ⌘A in the Shelf
             let bare = event.modifierFlags.intersection([.command, .option, .shift, .control]).isEmpty

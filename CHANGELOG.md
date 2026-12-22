@@ -2,6 +2,16 @@
 
 English first; [en español más abajo](#espanol).
 
+## 0.22
+
+- **Focus (Pomodoro) in the Timer tab:** 25 min + 5 of break, or 50 + 10, for four rounds with a long break at the end. The countdown stays beside the notch, orange while you work and green on a break. Breaks start by themselves; the next round waits until you press Start. Pause, skip the break or end it whenever you want, and see how many rounds you've done today.
+- **Clipboard search:** press ⌃⌥V anywhere, type to filter, choose with ↑ ↓ and press ↩. Then paste with ⌘V, or turn on **Paste directly** and it's pasted where you were typing (needs the Accessibility permission; off by default).
+- **Pinned items:** keep what you use often. They come first, survive clearing the history and are still there after a restart.
+- **Longer clipboard history:** 100 items instead of 12. It's still erased when you quit, unless you turn on **Remember the history after quitting**. Whatever is saved, pins included, stays on your Mac unencrypted, so don't pin passwords.
+- Right-click a clipboard item to copy, pin or remove just that one.
+- **Fix:** double-clicking a file on the Shelf with ⇧ held opens it without changing your selection.
+- Privacy policy: pinned items and saved history, Paste directly, and the daily count of focus rounds.
+
 ## 0.21.1
 
 - **Fix:** in the Shelf's list view, the kind of each file ("PNG image", "PDF document") now follows the app's language instead of the system's.
@@ -102,6 +112,16 @@ English first; [en español más abajo](#espanol).
 <a id="espanol"></a>
 
 ## Español
+
+## 0.22
+
+- **Enfoque (Pomodoro) en la pestaña Temporizador:** 25 min + 5 de descanso, o 50 + 10, en cuatro rondas con un descanso largo al final. La cuenta atrás se ve junto al notch, naranja mientras trabajas y verde al descansar. Los descansos empiezan solos; la siguiente ronda espera a que pulses Empezar. Puedes pausar, saltar el descanso o terminar cuando quieras, y ver cuántos enfoques llevas hoy.
+- **Búsqueda en el Portapapeles:** pulsa ⌃⌥V desde cualquier app, escribe para filtrar, elige con ↑ ↓ y pulsa ↩. Después pega con ⌘V, o activa **Pegar directamente** y se pega donde estabas escribiendo (necesita el permiso de Accesibilidad; desactivado por defecto).
+- **Elementos fijados:** guarda lo que usas a menudo. Salen primero, no se borran con el historial y siguen ahí al reiniciar la app.
+- **Historial del Portapapeles más largo:** 100 elementos en vez de 12. Se sigue borrando al salir, salvo que actives **Recordar el historial al salir de la app**. Lo que se guarda, incluido lo fijado, queda en tu Mac sin cifrar, así que no fijes contraseñas.
+- Clic secundario en un elemento del Portapapeles para copiar, fijar o quitar solo ese.
+- **Arreglo:** hacer doble clic en un archivo del Estante con ⇧ pulsada lo abre sin cambiar tu selección.
+- Política de privacidad: lo fijado y el historial guardado, Pegar directamente y la cuenta diaria de enfoques.
 
 ## 0.21.1
 

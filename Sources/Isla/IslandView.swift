@@ -287,7 +287,7 @@ private struct ExpandedContent: View {
     /// The colour of what's running in `tab`, as the closed island shows it; nil when nothing runs there.
     private func liveColor(_ tab: IslandTab) -> Color? {
         switch tab {
-        case .timer: model.countdown != nil ? .orange : nil
+        case .timer: model.countdown != nil ? model.timerColor : nil
         case .stopwatch: model.stopwatch.isRunning ? .orange : nil
         case .music: model.media.isPlaying ? MusicWidget.glow(model.media.tint) : nil
         case .calendar: model.calendar.soon?.tint
@@ -372,7 +372,7 @@ private struct ExpandedContent: View {
                     if let zone = model.drop {
                         DropZones(target: zone)
                     } else if let alert = model.alert {
-                    AlertView(alert: alert)
+                    AlertView(alert: alert, startFocus: { model.resumeFocus() })
                 } else if model.welcome {
                     WelcomeView(model: model)
                 } else {
@@ -388,7 +388,7 @@ private struct ExpandedContent: View {
                                                                   - IslandView.bodyInset - 46 - 30 - 20 - floatDrop))
                     case .stopwatch: StopwatchWidget(model: model)
                     case .timer: TimerWidget(model: model)
-                    case .clipboard: ClipboardWidget(model: model)
+                    case .clipboard: ClipboardWidget(model: model, room: model.heights.max - notch.height - IslandView.bodyTop - IslandView.bodyInset - floatDrop)
                     case .shelf: ShelfWidget(model: model, room: model.heights.max - notch.height - IslandView.bodyTop - IslandView.bodyInset - floatDrop)
                     case .notes: QuickNotesWidget(model: model, room: model.heights.max - notch.height - IslandView.bodyTop - IslandView.bodyInset)
                     case .tools: ToolsWidget(tools: model.tools)
@@ -430,7 +430,7 @@ private struct ExpandedContent: View {
                 .padding(.bottom, overflows ? 18 : 0)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .scrollDisabled(!overflows && model.tab != .notes && model.tab != .shelf) // disabling reaches the note's and Shelf's own scroll views
+            .scrollDisabled(!overflows && model.tab != .notes && model.tab != .shelf && !model.picking) // disabling reaches the note's, Shelf's and clipboard search's own scroll views
             // Content that doesn't scroll may spill past its box (the cover's glow): the island's own shape
             // still clips at its edge.
             .scrollClipDisabled(!overflows)

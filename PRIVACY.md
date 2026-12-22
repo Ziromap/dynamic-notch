@@ -2,7 +2,7 @@
 
 # Dynamic Notch Privacy Policy
 
-**Effective:** December 18, 2026 · **Last updated:** December 20, 2026 · [Versión en español](#politica-de-privacidad)
+**Effective:** December 18, 2026 · **Last updated:** December 22, 2026 · [Versión en español](#politica-de-privacidad)
 
 This policy explains what information Dynamic Notch uses, why, where it is stored and what you can do about it. It is written to be understood on first read; if anything is unclear, contact us (section 14).
 
@@ -50,9 +50,11 @@ Everything is processed on your Mac, while the app is running.
 | Music | Title, artist, album and state of what's playing in Music or Spotify, which those apps announce to the system; with the Automation permission, also the artwork, position and controls, and, in the Covers view, the album, artist and artwork of the other tracks in the playlist that's playing | Nothing: kept in memory while the app runs. Spotify artwork is downloaded from Spotify's own servers, without caching it |
 | Visualizer follows the actual sound (off by default) | The level of the sound playing on your Mac, to move the bars (System Audio Recording permission). No audio is recorded or saved | Nothing |
 | Calendar and reminders | Your upcoming events (with their location, link and notes, to find the meeting link) and today's and overdue reminders (Calendars and Reminders permission). It only changes a reminder when you mark it done | Nothing |
-| Clipboard | The last 12 things you copy, to show them to you | In memory only: erased when you quit the app. Nothing is recorded while the Clipboard tab is hidden |
+| Clipboard | The last 100 things you copy, to show them to you and search them. Copies that password managers mark as secret are skipped | In memory only: erased when you quit the app. What you pin is saved, unencrypted, in the app's folder in Application Support until you unpin or remove it; so is the whole history if you turn on **Remember the history after quitting** (off by default). Nothing is recorded while the Clipboard tab is hidden |
+| Paste directly (off by default) | With the Accessibility permission, the app presses ⌘V for you when you choose a copy. It reads no keys for this | Nothing |
 | Shelf | The location of the files you keep on it, and the Finder selection when you use ⌃⌥S or ⌃⌥A (Automation permission). Files are not copied. They're only sent with AirDrop when you ask. When you convert a file, the original is untouched and the copy goes to the app's folder in Application Support (`Dynamic Notch/Conversions`); removing it from the Shelf moves it to the Trash | The list of locations, in the app's preferences, and converted copies until you remove them |
 | Tools | What you calculate, the dates you type, the colors you pick with the eyedropper, your palettes, and the text and logo of a QR code | Calculations, dates and the QR text, only in memory while the app is open (a Wi‑Fi password is never saved). Colors (their HEX), palettes, world clocks and QR style, in the app's preferences until you delete them. The QR logo you choose, as a small copy in the app's folder in Application Support until you remove it. The eyedropper is the system's: it doesn't record or save the screen |
+| Focus (Timer tab) | How many focus rounds you complete today | Only today's count, in the app's preferences; the next day's replaces it |
 | Quick notes | What you type in the Notes tab | The draft, in the app's preferences. It's only sent to the Notes app when you click **Save to Notes**; from there, Notes syncs it according to your iCloud account |
 | Mirror | The camera image, only while the tab is open (Camera permission). Nothing is recorded or saved | Nothing |
 | Batteries | The battery level of your Mac, and the name and battery of connected or recently used Bluetooth devices | Nothing |
@@ -100,7 +102,7 @@ The author shares your data with no one. The app only talks to these services, a
 
 ## 7. Where it is stored and for how long
 
-Everything is stored on your Mac, never on the author's servers. What the app stores (preferences, the notes draft, the Shelf list, the date of the last disk check) is kept until you delete it (section 10). The clipboard lives in memory only and is gone when you quit the app. The cleanup log is kept until you delete it.
+Everything is stored on your Mac, never on the author's servers. What the app stores (preferences, the notes draft, the Shelf list, the date of the last disk check) is kept until you delete it (section 10). The clipboard lives in memory only and is gone when you quit the app, except what you pin and, if you turn it on, the history. The cleanup log is kept until you delete it.
 
 <a id="privacy-8"></a>
 
@@ -127,9 +129,10 @@ For questions or complaints, contact us (section 14). You can also contact your 
 1. In **Settings › General**, turn off **Open at login**, then quit Dynamic Notch from its menu in the menu bar.
 2. Delete the app from **Applications**.
 3. To delete its preferences, notes draft and Shelf list, run in Terminal: `defaults delete local.isla`
-4. If you used the System cleanup, also delete its log: `rm ~/Library/Logs/LimpiezaMac.log`
-5. If you deleted the app without first turning off **Open at login**, also delete its launch file: `rm ~/Library/LaunchAgents/local.isla.login.plist`
-6. To revoke the permissions you gave it, run `tccutil reset All local.isla`, or remove them by hand in **System Settings › Privacy & Security**.
+4. To delete what you pinned in the clipboard (and its history, if you had it saved), converted copies and the QR logo, move the folder `~/Library/Application Support/Dynamic Notch` to the Trash.
+5. If you used the System cleanup, also delete its log: `rm ~/Library/Logs/LimpiezaMac.log`
+6. If you deleted the app without first turning off **Open at login**, also delete its launch file: `rm ~/Library/LaunchAgents/local.isla.login.plist`
+7. To revoke the permissions you gave it, run `tccutil reset All local.isla`, or remove them by hand in **System Settings › Privacy & Security**.
 
 Files you put on the Shelf are not touched: they stay where they were.
 
@@ -163,7 +166,7 @@ For privacy questions, requests or complaints, open an issue on [GitHub Issues](
 
 # Política de privacidad de Dynamic Notch
 
-**Vigente desde:** 18 de diciembre de 2026 · **Última actualización:** 20 de diciembre de 2026 · [English above](#privacy-policy)
+**Vigente desde:** 18 de diciembre de 2026 · **Última actualización:** 22 de diciembre de 2026 · [English above](#privacy-policy)
 
 Esta política explica qué información usa Dynamic Notch, para qué, dónde se guarda y qué puedes hacer con ella. Está escrita para que se entienda a la primera; si algo no queda claro, escríbenos (sección 14).
 
@@ -211,9 +214,11 @@ Todo se procesa en tu Mac, mientras la app está abierta.
 | Música | Título, artista, álbum y estado de lo que suena en Música o Spotify, que estas apps anuncian al sistema; con el permiso de Automatización, también la portada, la posición y los controles, y, en la vista Carátulas, el álbum, el artista y la portada de las demás canciones de la lista que suena | Nada: se guarda en memoria mientras la app está abierta. La portada de Spotify se descarga de los servidores de Spotify, sin guardarla en caché |
 | Visualizador con el sonido real (desactivado por defecto) | El nivel del sonido que suena en tu Mac, para mover las barras (permiso de Grabación de audio del sistema). No graba ni guarda audio | Nada |
 | Calendario y recordatorios | Tus próximos eventos (con su ubicación, enlace y notas, para encontrar el enlace de la reunión) y los recordatorios de hoy y vencidos (permiso de Calendarios y Recordatorios). Solo cambia un recordatorio cuando tú lo marcas como hecho | Nada |
-| Portapapeles | Las últimas 12 cosas que copias, para mostrártelas | Solo en memoria: se borran al salir de la app. No se registra nada mientras la pestaña Portapapeles está oculta |
+| Portapapeles | Las últimas 100 cosas que copias, para mostrártelas y que puedas buscarlas. Se omite lo que los gestores de contraseñas marcan como secreto | Solo en memoria: se borran al salir de la app. Lo que fijas se guarda, sin cifrar, en la carpeta de la app en Application Support hasta que lo dejes de fijar o lo quites; también todo el historial si activas **Recordar el historial al salir de la app** (desactivado por defecto). No se registra nada mientras la pestaña Portapapeles está oculta |
+| Pegar directamente (desactivado por defecto) | Con el permiso de Accesibilidad, la app pulsa ⌘V por ti cuando eliges una copia. Para esto no lee ninguna tecla | Nada |
 | Estante | La ubicación de los archivos que guardas en él, y lo seleccionado en Finder cuando usas ⌃⌥S o ⌃⌥A (permiso de Automatización). No copia los archivos. Solo los envía por AirDrop cuando tú lo pides. Al convertir un archivo, el original no se toca y la copia va a la carpeta de la app en Application Support (`Dynamic Notch/Conversions`); al quitarla del Estante va a la Papelera | La lista de ubicaciones, en las preferencias de la app, y las copias convertidas hasta que las quitas |
 | Herramientas | Lo que calculas, las fechas que escribes, los colores que tomas con el cuentagotas, tus paletas, y el texto y el logo de un código QR | Las operaciones, las fechas y el texto del QR, solo en memoria mientras la app está abierta (la contraseña de una Wi‑Fi nunca se guarda). Los colores (su HEX), las paletas, los relojes del mundo y el estilo del QR, en las preferencias de la app hasta que los borras. El logo del QR que eliges, como una copia pequeña en la carpeta de la app en Application Support hasta que lo quitas. El cuentagotas es el del sistema: no graba ni guarda la pantalla |
+| Enfoque (pestaña Temporizador) | Cuántos enfoques completas hoy | Solo la cuenta de hoy, en las preferencias de la app; la del día siguiente la sustituye |
 | Notas rápidas | Lo que escribes en la pestaña Notas | El borrador, en las preferencias de la app. Solo se envía a la app Notas cuando pulsas **Guardar en Notas**; desde ahí, Notas lo sincroniza según tu cuenta de iCloud |
 | Espejo | La imagen de la cámara, solo mientras la pestaña está abierta (permiso de Cámara). No graba ni guarda nada | Nada |
 | Baterías | El nivel de batería de tu Mac y el nombre y la batería de los dispositivos Bluetooth conectados o usados hace poco | Nada |
@@ -261,7 +266,7 @@ El autor no comparte tus datos con nadie. La app solo se comunica con estos serv
 
 ## 7. Dónde se guarda y cuánto tiempo
 
-Todo se guarda en tu Mac y nunca en servidores del autor. Lo que la app guarda (preferencias, el borrador de notas, la lista del Estante, la fecha de la última revisión de espacio) se conserva hasta que lo borras (sección 10). El portapapeles vive solo en memoria y desaparece al salir de la app. El registro de la limpieza se conserva hasta que lo borras.
+Todo se guarda en tu Mac y nunca en servidores del autor. Lo que la app guarda (preferencias, el borrador de notas, la lista del Estante, la fecha de la última revisión de espacio) se conserva hasta que lo borras (sección 10). El portapapeles vive solo en memoria y desaparece al salir de la app, salvo lo que fijas y, si lo activas, el historial. El registro de la limpieza se conserva hasta que lo borras.
 
 <a id="p-8"></a>
 
@@ -288,9 +293,10 @@ Si quieres hacer una consulta o una reclamación, escríbenos (sección 14). Tam
 1. En **Ajustes › General**, desactiva **Abrir al iniciar sesión**, y luego sal de Dynamic Notch desde su menú en la barra de menús.
 2. Borra la app de **Aplicaciones**.
 3. Para borrar sus preferencias, el borrador de notas y la lista del Estante, ejecuta en Terminal: `defaults delete local.isla`
-4. Si usaste la limpieza de Sistema, borra también su registro: `rm ~/Library/Logs/LimpiezaMac.log`
-5. Si borraste la app sin desactivar antes **Abrir al iniciar sesión**, borra también su archivo de inicio: `rm ~/Library/LaunchAgents/local.isla.login.plist`
-6. Para retirar los permisos que le diste, ejecuta `tccutil reset All local.isla`, o quítalos a mano en **Ajustes del Sistema › Privacidad y seguridad**.
+4. Para borrar lo que fijaste en el portapapeles (y su historial, si lo guardabas), las copias convertidas y el logo del QR, mueve a la Papelera la carpeta `~/Library/Application Support/Dynamic Notch`.
+5. Si usaste la limpieza de Sistema, borra también su registro: `rm ~/Library/Logs/LimpiezaMac.log`
+6. Si borraste la app sin desactivar antes **Abrir al iniciar sesión**, borra también su archivo de inicio: `rm ~/Library/LaunchAgents/local.isla.login.plist`
+7. Para retirar los permisos que le diste, ejecuta `tccutil reset All local.isla`, o quítalos a mano en **Ajustes del Sistema › Privacidad y seguridad**.
 
 Los archivos que pusiste en el Estante no se tocan: siguen donde estaban.
 

@@ -83,13 +83,27 @@ struct SettingsWidget: View {
         SectionDivider()
         header(tr("Comportamiento", "Behavior"))
         option(tr("Cambiar de pestaña al pasar el cursor", "Switch tabs on hover"), isOn: Binding { model.hoverTabs } set: { model.hoverTabs = $0 })
-        option(tr("Mostrar el portapapeles al copiar o cortar", "Show the clipboard when you copy or cut"),
-               isOn: Binding { model.showClipboardOnCopy } set: { model.showClipboardOnCopy = $0 })
         option(tr("Mostrar los archivos del Estante con Dynamic Notch cerrado", "Show Shelf files when Dynamic Notch is closed"),
                isOn: Binding { model.shelfBadge } set: { model.shelfBadge = $0 })
         option(tr("Mostrar el volumen junto al notch al cambiarlo", "Show the volume beside the notch when it changes"),
                isOn: Binding { model.volumeNotice } set: { model.volumeNotice = $0 })
         option(tr("Mostrar los segundos en el reloj", "Show seconds on the clock"), isOn: Binding { model.clockSeconds } set: { model.clockSeconds = $0 })
+
+        SectionDivider()
+        header(tr("Portapapeles", "Clipboard"))
+        option(tr("Mostrar el portapapeles al copiar o cortar", "Show the clipboard when you copy or cut"),
+               isOn: Binding { model.showClipboardOnCopy } set: { model.showClipboardOnCopy = $0 })
+        option(tr("Pegar directamente al elegir con ⌃⌥V", "Paste directly when choosing with ⌃⌥V"),
+               isOn: Binding { model.pasteDirectly } set: { model.pasteDirectly = $0 })
+        note(model.pasteDirectly && !PasteKey.allowed
+             ? tr("Falta el permiso: activa Dynamic Notch en Ajustes del Sistema › Privacidad y seguridad › Accesibilidad. Mientras tanto, se copia y lo pegas con ⌘V.",
+                  "Permission needed: turn on Dynamic Notch in System Settings › Privacy & Security › Accessibility. Until then it's copied, and you paste it with ⌘V.")
+             : tr("Apagado, se copia y lo pegas con ⌘V. macOS te pedirá permiso de Accesibilidad para Dynamic Notch.",
+                  "Off, it's copied and you paste it with ⌘V. macOS will ask for Accessibility permission for Dynamic Notch."))
+        option(tr("Recordar el historial al salir de la app", "Remember the history after quitting"),
+               isOn: Binding { model.rememberClipboard } set: { model.rememberClipboard = $0 })
+        note(tr("Guarda en tu Mac, sin cifrar, lo último que copiaste. Apagado, al salir solo queda lo que fijaste.",
+                "Keeps what you copied on your Mac, unencrypted. Off, only what you pinned stays after quitting."))
 
         SectionDivider()
         header(tr("Idioma", "Language"))
@@ -98,8 +112,8 @@ struct SettingsWidget: View {
         SectionDivider()
         header(tr("Atajos y Finder", "Shortcuts and Finder"))
         option(tr("Atajos de teclado", "Keyboard shortcuts"), isOn: Binding { model.globalShortcuts } set: { model.globalShortcuts = $0 })
-        note(tr("⌃⌥V abre el portapapeles · ⌃⌥S guarda lo seleccionado en Finder en el Estante · ⌃⌥A lo envía por AirDrop.",
-                "⌃⌥V opens the clipboard · ⌃⌥S saves the Finder selection to the Shelf · ⌃⌥A sends it with AirDrop."))
+        note(tr("⌃⌥V busca en el portapapeles · ⌃⌥S guarda lo seleccionado en Finder en el Estante · ⌃⌥A lo envía por AirDrop.",
+                "⌃⌥V searches the clipboard · ⌃⌥S saves the Finder selection to the Shelf · ⌃⌥A sends it with AirDrop."))
         option(tr("Cortar archivos en Finder con ⌘X", "Cut files in Finder with ⌘X"), isOn: Binding { model.finderCut } set: { model.finderCut = $0 })
         note(model.finderCut && !model.cutter.isRunning
              ? tr("Falta el permiso: activa Dynamic Notch en Ajustes del Sistema › Privacidad y seguridad › Accesibilidad, y vuelve a encender esta opción.",
@@ -118,6 +132,8 @@ struct SettingsWidget: View {
             model.showClipboardOnCopy = true
             model.globalShortcuts = true
             model.finderCut = false
+            model.pasteDirectly = false
+            model.rememberClipboard = false
             model.clockSeconds = false
             model.coverFlow = false
             model.theme = .classic
@@ -139,7 +155,7 @@ struct SettingsWidget: View {
         model.tabOrder == IslandTab.rowTabs && model.systemOrder == SystemSection.allCases && model.hiddenTabs == IslandModel.defaultHidden
             && model.rightTabs == IslandModel.defaultRightTabs
             && model.heights == .standard && model.hoverTabs && model.openOnClick && model.haptics && model.showClipboardOnCopy && model.globalShortcuts
-            && !model.finderCut && !model.clockSeconds && !model.coverFlow && model.theme == .classic && model.shelfBadge && model.volumeNotice && !model.lyrics && !model.agentUsage && !model.realVisualizer
+            && !model.finderCut && !model.pasteDirectly && !model.rememberClipboard && !model.clockSeconds && !model.coverFlow && model.theme == .classic && model.shelfBadge && model.volumeNotice && !model.lyrics && !model.agentUsage && !model.realVisualizer
     }
 
     @ViewBuilder private var appearance: some View {

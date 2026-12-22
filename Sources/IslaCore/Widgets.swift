@@ -43,23 +43,31 @@ public struct Countdown: Equatable, Sendable {
     }
 }
 
-public enum ClipContent: Hashable, Sendable {
+public enum ClipContent: Hashable, Sendable, Codable {
     case text(String)
     /// Raw image bytes and their pasteboard type (e.g. "public.png"), so they can be copied back as-is.
     case image(Data, type: String)
 }
 
-public struct ClipItem: Identifiable, Equatable, Sendable {
-    public let id = UUID()
+public struct ClipItem: Identifiable, Equatable, Sendable, Codable {
+    public let id: UUID
     public let content: ClipContent
+    /// Pinned: it stays until you unpin or remove it, whatever else you copy.
+    public internal(set) var pinned = false
+
+    init(content: ClipContent) { id = UUID(); self.content = content }
 }
 
-/// Most-recent-first list of copied texts and images, without duplicates.
+/// Most-recent-first list of copied texts and images, without duplicates. Pinned ones don't count for the limit.
 public struct ClipboardHistory: Equatable, Sendable {
     public private(set) var items: [ClipItem] = []
     public let limit: Int
 
-    public init(limit: Int = 12) { self.limit = limit }
+    public init(limit: Int = 100, restoring items: [ClipItem] = []) {
+        self.limit = limit
+        self.items = items
+        trim()
+    }
 
     /// Longest text kept per item. Views only draw a short prefix; this cap only stops giant copies (logs)
     /// from piling up in memory.
@@ -94,17 +102,55 @@ public struct ClipboardHistory: Equatable, Sendable {
         }
         let item = items.firstIndex { $0.content == content }.map { items.remove(at: $0) } ?? ClipItem(content: content)
         items.insert(item, at: 0)
-        if items.count > limit { items.removeLast(items.count - limit) }
-        while imageBytes > Self.maxTotalImageBytes,
-              let oldest = items.lastIndex(where: { if case .image = $0.content { true } else { false } }) {
-            items.remove(at: oldest)
-        }
+        trim()
         return item
     }
 
-    public mutating func clear() { items.removeAll() }
+    /// Over a limit, the oldest go first; never a pinned one.
+    private mutating func trim() {
+        while items.count(where: { !$0.pinned }) > limit, let oldest = items.lastIndex(where: { !$0.pinned }) {
+            items.remove(at: oldest)
+        }
+        while imageBytes > Self.maxTotalImageBytes,
+              let oldest = items.lastIndex(where: { if case .image = $0.content { !$0.pinned } else { false } }) {
+            items.remove(at: oldest)
+        }
+    }
 
-    var imageBytes: Int {
+    /// Pins or unpins. False when it can't: pinned images may take half the room, so new ones still fit.
+    @discardableResult
+    public mutating func togglePin(_ id: UUID) -> Bool {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return false }
+        items[index].pinned.toggle()
+        if items[index].pinned, case .image = items[index].content,
+           Self.imageBytes(of: items.filter(\.pinned)) > Self.maxTotalImageBytes / 2 {
+            items[index].pinned = false
+            return false
+        }
+        return true // unpinned, it counts again from the next copy: a slip of the click doesn't lose it
+    }
+
+    public mutating func remove(_ id: UUID) { items.removeAll { $0.id == id } }
+
+    /// Forgets everything but what you pinned.
+    public mutating func clear() { items.removeAll { !$0.pinned } }
+
+    /// What matches `query` (ignoring case and accents), pinned first; everything when it's blank.
+    /// `imageName` is what an image is called in the app's language, so "image" finds them.
+    public func search(_ query: String, imageName: String) -> [ClipItem] {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let found = query.isEmpty ? items : items.filter {
+            switch $0.content {
+            case .text(let text): text.localizedStandardContains(query)
+            case .image: imageName.localizedStandardContains(query)
+            }
+        }
+        return found.filter(\.pinned) + found.filter { !$0.pinned }
+    }
+
+    var imageBytes: Int { Self.imageBytes(of: items) }
+
+    private static func imageBytes(of items: [ClipItem]) -> Int {
         items.reduce(0) { total, item in
             if case .image(let data, _) = item.content { total + data.count } else { total }
         }

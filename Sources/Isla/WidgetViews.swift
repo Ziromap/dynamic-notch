@@ -122,7 +122,7 @@ struct CompactActivity: View {
                 // Like iOS: a small ring that empties as time runs out.
                 TimelineView(.periodic(from: .secondBoundary, by: 1)) { context in
                     // Steps once a second without animating, for the same CPU reason as the digits.
-                    ProgressRing(value: 1 - countdown.progress(at: context.date), color: .orange, lineWidth: 2.6)
+                    ProgressRing(value: 1 - countdown.progress(at: context.date), color: model.timerColor, lineWidth: 2.6)
                         .frame(width: 15, height: 15)
                 }
             } else if model.stopwatch.isRunning {
@@ -190,7 +190,7 @@ struct CompactActivity: View {
                 Text(compactTime(at: context.date))
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(model.timerColor)
                     // No digit-roll here: this view can stay up for minutes, and any per-second animation
                     // keeps SwiftUI redrawing (~10% CPU measured). The expanded views animate instead.
             }
@@ -345,9 +345,12 @@ struct ProgressRing: View {
 
 struct AlertView: View {
     let alert: IslandAlert
+    let startFocus: () -> Void
 
     var body: some View {
         switch alert {
+        case .focus(let phase, let minutes):
+            FocusAlert(phase: phase, minutes: minutes, start: startFocus)
         case .timerDone:
             Label(tr("¡Tiempo!", "Time’s Up!"), systemImage: "bell.fill")
                 .font(.system(size: 30, weight: .semibold, design: .rounded))
@@ -413,6 +416,59 @@ struct AlertView: View {
             }
         }
     }
+}
+
+/// A focus phase ended: time to rest (already counting), or ready for the next round when you are.
+private struct FocusAlert: View {
+    let phase: Focus.Phase
+    let minutes: Int
+    let start: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var title: String { phase == .work ? tr("Se acabó el descanso", "Break’s Over") : tr("Toca descansar", "Time for a Break") }
+    private var detail: String {
+        phase == .work ? tr("Siguiente enfoque: \(minutes) min", "Next focus: \(minutes) min")
+            : phase == .longRest ? tr("Cuatro enfoques hechos: \(minutes) min para ti", "Four rounds done: \(minutes) min for you")
+            : tr("\(minutes) min lejos de la pantalla", "\(minutes) min away from the screen")
+    }
+
+    var body: some View {
+        HStack(spacing: 16) {
+            Image(systemName: phase.icon)
+                .font(.system(size: 30, weight: .semibold))
+                .foregroundStyle(phase.color)
+                .symbolEffect(.bounce, options: .nonRepeating, isActive: !reduceMotion)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 20, weight: .semibold, design: .rounded))
+                Text(detail).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.6))
+            }
+            .foregroundStyle(.white)
+            Spacer(minLength: 8)
+            if phase == .work {
+                Button(action: start) {
+                    Text(tr("Empezar", "Start"))
+                        .font(.system(size: 13, weight: .semibold))
+                        .padding(.horizontal, 14).padding(.vertical, 7)
+                        .foregroundStyle(.black)
+                        .background(.white, in: Capsule())
+                }
+                .buttonStyle(PressScale())
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .onAppear { AccessibilityNotification.Announcement("\(title). \(detail)").post() }
+    }
+}
+
+extension Focus.Phase {
+    var icon: String { self == .work ? "target" : "cup.and.saucer.fill" }
+    /// Orange like any timer; green, you're free.
+    var color: Color { self == .work ? .orange : .green }
+}
+
+extension IslandModel {
+    var timerColor: Color { focus?.phase.color ?? .orange }
 }
 
 // MARK: - Clock
@@ -1213,8 +1269,8 @@ struct ShelfTile: View {
                            image: thumbnail ?? NSWorkspace.shared.icon(forFile: url.path),
                            actions: actions, conversions: conversions, remove: removal,
                            onClick: { range, count in
-                               // The double click's first click toggled it: undone, so opening leaves the selection as it was.
-                               if count == 2 { shelf.click(url, range: false); NSWorkspace.shared.open(url) }
+                               // The double click's first click changed the selection: undone, so opening leaves the selection as it was.
+                               if count == 2 { shelf.undoClick(url); NSWorkspace.shared.open(url) }
                                else if count == 1 { shelf.click(url, range: range) }
                            },
                            onPress: { pressed = $0 },
@@ -1604,40 +1660,106 @@ struct TimerWidget: View {
     private let presets = [1, 5, 10, 15, 25]
 
     var body: some View {
-        if let countdown = model.countdown {
-            HStack(spacing: 18) {
-                TimelineView(.periodic(from: .secondBoundary, by: 1)) { context in
-                    HStack(spacing: 18) {
-                        ProgressRing(value: 1 - countdown.progress(at: context.date), color: .orange, lineWidth: 5)
-                            .frame(width: 52, height: 52)
-                            .animation(.linear(duration: 1), value: context.date)
-                        Text(TimeFormat.duration(countdown.remaining(at: context.date).rounded(.up)))
+        if let focus = model.focus {
+            running(color: focus.phase.color, title: title(focus),
+                    // Paused or waiting, the clock stands still.
+                    countdown: model.countdown ?? focus.countdown(at: .now), ticking: model.countdown != nil) {
+                if model.countdown == nil {
+                    RoundButton(title: focus.paused == nil ? tr("Empezar", "Start") : tr("Reanudar", "Resume"), tint: .green) { model.resumeFocus() }
+                } else if focus.phase == .work {
+                    RoundButton(title: tr("Pausar", "Pause"), tint: .orange) { model.pauseFocus() }
+                } else {
+                    RoundButton(title: tr("Saltar", "Skip"), tint: .green) { model.skipRest() }
+                }
+                RoundButton(title: tr("Terminar", "End"), tint: .gray) { model.cancelTimer() }
+            }
+        } else if let countdown = model.countdown {
+            running(color: .orange, title: nil, countdown: countdown, ticking: true) {
+                RoundButton(title: tr("Cancelar", "Cancel"), tint: .gray) { model.cancelTimer() }
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    ForEach(presets, id: \.self) { minutes in
+                        Button { model.startTimer(minutes: minutes) } label: {
+                            VStack(spacing: 0) {
+                                Text("\(minutes)").font(.system(size: 22, weight: .semibold, design: .rounded))
+                                Text("min").font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.55))
+                            }
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, minHeight: 64)
+                            .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        }
+                        .buttonStyle(PressScale())
+                        .accessibilityLabel(tr("\(minutes) minutos", "\(minutes) minutes"))
+                    }
+                }
+                HStack {
+                    SectionTitle(tr("Enfoque", "Focus"))
+                    Spacer()
+                    if model.focusesToday > 0 {
+                        Text(tr("\(model.focusesToday) hoy", "\(model.focusesToday) today"))
+                            .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.45))
+                            .accessibilityLabel(tr("Enfoques completados hoy: \(model.focusesToday)", "Focus rounds completed today: \(model.focusesToday)"))
+                    }
+                }
+                .padding(.top, 4)
+                HStack(spacing: 8) { ForEach(Focus.Plan.allCases, id: \.self) { planButton($0) } }
+            }
+            .onAppear { model.refreshFocuses() }
+        }
+    }
+
+    private func title(_ focus: Focus) -> String {
+        let name = switch focus.phase {
+        case .work: tr("Enfoque \(focus.round) de \(Focus.rounds)", "Focus \(focus.round) of \(Focus.rounds)")
+        case .rest: tr("Descanso", "Break")
+        case .longRest: tr("Descanso largo", "Long break")
+        }
+        return focus.paused != nil && model.countdown == nil ? tr("\(name) · en pausa", "\(name) · paused") : name
+    }
+
+    private func planButton(_ plan: Focus.Plan) -> some View {
+        let work = plan.minutes(.work), rest = plan.minutes(.rest)
+        return Button { model.startFocus(plan) } label: {
+            HStack(spacing: 8) {
+                Image(systemName: Focus.Phase.work.icon).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
+                Text("\(work) min").font(.system(size: 14, weight: .semibold, design: .rounded))
+                Text(tr("+ \(rest) de descanso", "+ \(rest) break")).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.55))
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, minHeight: 40)
+            .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(PressScale())
+        .help(tr("4 rondas, con un descanso de \(plan.minutes(.longRest)) min al final", "4 rounds, with a \(plan.minutes(.longRest))-minute break at the end"))
+        .accessibilityLabel(tr("Enfoque de \(work) minutos con \(rest) de descanso", "\(work)-minute focus with a \(rest)-minute break"))
+    }
+
+    private func running(color: Color, title: String?, countdown: Countdown, ticking: Bool,
+                         @ViewBuilder buttons: () -> some View) -> some View {
+        let still = Date.now // `countdown` was worked out just now; a later redraw must not subtract the wait
+        return HStack(spacing: 18) {
+            // Still, it only redraws once an hour.
+            TimelineView(.periodic(from: .secondBoundary, by: ticking ? 1 : 3600)) { context in
+                let now = ticking ? context.date : still
+                HStack(spacing: 18) {
+                    ProgressRing(value: 1 - countdown.progress(at: now), color: color, lineWidth: 5)
+                        .frame(width: 52, height: 52)
+                        .animation(.linear(duration: 1), value: now)
+                    VStack(alignment: .leading, spacing: 0) {
+                        if let title { Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(color) }
+                        Text(TimeFormat.duration(countdown.remaining(at: now).rounded(.up)))
                             .font(.system(size: 40, weight: .light, design: .rounded))
                             .monospacedDigit()
                             .foregroundStyle(.white)
                             .contentTransition(.numericText(countsDown: true))
-                            .animation(.default, value: context.date)
+                            .animation(.default, value: now)
                     }
                 }
-                Spacer()
-                RoundButton(title: tr("Cancelar", "Cancel"), tint: .gray) { model.cancelTimer() }
             }
-        } else {
-            HStack(spacing: 8) {
-                ForEach(presets, id: \.self) { minutes in
-                    Button { model.startTimer(minutes: minutes) } label: {
-                        VStack(spacing: 0) {
-                            Text("\(minutes)").font(.system(size: 22, weight: .semibold, design: .rounded))
-                            Text("min").font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.55))
-                        }
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 64)
-                        .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    }
-                    .buttonStyle(PressScale())
-                    .accessibilityLabel(tr("\(minutes) minutos", "\(minutes) minutes"))
-                }
-            }
+            Spacer()
+            buttons()
         }
     }
 }
@@ -1655,8 +1777,8 @@ struct ClipboardTools: View {
             toolButton(grid ? "list.bullet" : "square.grid.2x2.fill", label: grid ? tr("Ver en lista", "View as List") : tr("Ver en cuadrícula", "View as Grid")) {
                 grid.toggle()
             }
-            toolButton("trash.fill", label: tr("Borrar historial", "Clear History")) { model.clearClipboard() }
-                .disabled(model.clipboard.items.isEmpty)
+            toolButton("trash.fill", label: tr("Borrar historial (lo fijado se queda)", "Clear History (pinned items stay)")) { model.clearClipboard() }
+                .disabled(model.clipboard.items.allSatisfy(\.pinned))
         }
     }
 
@@ -1667,53 +1789,82 @@ struct ClipboardTools: View {
 
 struct ClipboardWidget: View {
     let model: IslandModel
+    /// The island's tallest content: searching, the results scroll under the field.
+    let room: CGFloat
     @AppStorage(clipboardLayoutKey) private var grid = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        if model.clipboard.items.isEmpty {
+        if model.picking {
+            ClipPicker(model: model, room: room)
+        } else if model.clipboard.items.isEmpty {
             VStack(spacing: 6) {
                 Image(systemName: "doc.on.clipboard").font(.system(size: 24))
                 Text(tr("Copia un texto o una imagen y aparecerá aquí", "Copy some text or an image and it will appear here")).font(.system(size: 13, weight: .medium))
             }
             .foregroundStyle(.white.opacity(0.45))
         } else {
-            // The newest copy large, with what it is; the rest below as a grid or a list.
+            // The newest copy large, with what it is; what you pinned and the rest below, as a grid or a list.
             VStack(alignment: .leading, spacing: 8) {
-                SectionTitle(tr("Último copiado", "Last copied"))
+                HStack {
+                    SectionTitle(tr("Último copiado", "Last copied"))
+                    Spacer()
+                    Button { model.pickClipboard() } label: {
+                        Label(tr("Buscar", "Search"), systemImage: "magnifyingglass")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.6))
+                    }
+                    .buttonStyle(PressScale())
+                    .help(model.globalShortcuts ? tr("Buscar en el portapapeles (⌃⌥V)", "Search the clipboard (⌃⌥V)")
+                                                : tr("Buscar en el portapapeles", "Search the clipboard"))
+                }
                 if let latest = model.clipboard.items.first {
-                    cell(latest, style: .latest).id(latest.id)
+                    ClipCell(item: latest, style: .latest, model: model).id(latest.id)
                         .transition(.blurSwap(reduceMotion: reduceMotion))
                 }
-                let older = Array(model.clipboard.items.dropFirst())
-                if !older.isEmpty {
-                    SectionTitle(tr("Anteriores", "Earlier")).padding(.top, 4)
-                    Group {
-                        if grid {
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 8) {
-                                ForEach(older) { item in cell(item, style: .card) }
-                            }
-                        } else {
-                            LazyVStack(spacing: 5) {
-                                ForEach(older) { item in cell(item, style: .row) }
-                            }
-                        }
-                    }
-                    .transition(.blurSwap(reduceMotion: reduceMotion))
-                }
+                let older = model.clipboard.items.dropFirst()
+                section(tr("Fijados", "Pinned"), older.filter(\.pinned))
+                section(tr("Anteriores", "Earlier"), older.filter { !$0.pinned })
             }
             .animation(reduceMotion ? IslandMotion.reduced : .spring(response: 0.32, dampingFraction: 0.84), value: grid)
             .animation(reduceMotion ? IslandMotion.reduced : .spring(response: 0.3, dampingFraction: 0.8), value: model.justCopied)
             .animation(reduceMotion ? IslandMotion.reduced : .spring(response: 0.3, dampingFraction: 0.85),
-                       value: model.clipboard.items.map(\.id))
+                       value: model.clipboard.items)
         }
     }
 
-    private enum CellStyle { case latest, card, row }
+    @ViewBuilder private func section(_ title: String, _ items: [ClipItem]) -> some View {
+        if !items.isEmpty {
+            SectionTitle(title).padding(.top, 4)
+            Group {
+                if grid {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 8) {
+                        ForEach(items) { ClipCell(item: $0, style: .card, model: model) }
+                    }
+                } else {
+                    LazyVStack(spacing: 5) {
+                        ForEach(items) { ClipCell(item: $0, style: .row, model: model) }
+                    }
+                }
+            }
+            .transition(.blurSwap(reduceMotion: reduceMotion))
+        }
+    }
+}
 
-    private func cell(_ item: ClipItem, style: CellStyle) -> some View {
-        let grid = style != .row
-        return Button { model.copy(item) } label: {
+/// A copy: a click copies it again; the pin (on hover) keeps it, right-click for the rest.
+private struct ClipCell: View {
+    enum Style { case latest, card, row }
+    let item: ClipItem
+    let style: Style
+    let model: IslandModel
+    @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var pinLabel: String { item.pinned ? tr("Dejar de fijar", "Unpin") : tr("Fijar", "Pin") }
+
+    var body: some View {
+        Button { model.copy(item) } label: {
             Group {
                 switch style {
                 case .latest: ClipLatest(item: item, thumbnail: model.thumbnails[item.id])
@@ -1727,7 +1878,7 @@ struct ClipboardWidget: View {
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(.green.opacity(0.88), in: RoundedRectangle(cornerRadius: grid ? 12 : 9, style: .continuous))
+                        .background(.green.opacity(0.88), in: RoundedRectangle(cornerRadius: style == .row ? 9 : 12, style: .continuous))
                         .transition(.blurSwap(reduceMotion: reduceMotion))
                 }
             }
@@ -1735,6 +1886,102 @@ struct ClipboardWidget: View {
         .buttonStyle(PressScale())
         .help(tr("Copiar de nuevo", "Copy Again"))
         .accessibilityLabel(item.accessibilityText)
+        .accessibilityValue(item.pinned ? tr("Fijado", "Pinned") : "")
+        .accessibilityAction(named: pinLabel) { model.togglePin(item) }
+        .accessibilityAction(named: tr("Quitar del historial", "Remove from History")) { model.remove(item) }
+        .overlay(alignment: style == .row ? .trailing : .topTrailing) {
+            if (hovering || item.pinned), model.justCopied != item.id {
+                Button { model.togglePin(item) } label: {
+                    Image(systemName: item.pinned ? "pin.fill" : "pin")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white.opacity(item.pinned ? 0.9 : 0.6))
+                        .frame(width: 22, height: 22)
+                        .background(Color(white: 0.2), in: Circle()) // over text or a picture, it still reads
+                }
+                .buttonStyle(PressScale())
+                .padding(4)
+                .help(pinLabel)
+                .accessibilityHidden(true) // an action of the copy itself
+            }
+        }
+        .onHover { hovering = $0 }
+        .contextMenu {
+            Button(tr("Copiar", "Copy")) { model.copy(item) }
+            Button(pinLabel) { model.togglePin(item) }
+            Divider()
+            Button(tr("Quitar del historial", "Remove from History")) { model.remove(item) }
+        }
+    }
+}
+
+/// ⌃⌥V: type to filter, ↑ ↓ to move, ↩ to choose. The keys are handled by the panel (see `onPickKey`).
+private struct ClipPicker: View {
+    let model: IslandModel
+    let room: CGFloat
+    @FocusState private var focused: Bool
+
+    private static let row: CGFloat = 34, gap: CGFloat = 5
+
+    private var pastes: Bool { model.pasteDirectly && PasteKey.allowed }
+
+    var body: some View {
+        @Bindable var model = model
+        let results = model.pickResults
+        let selected = results.indices.contains(model.pickIndex) ? results[model.pickIndex].id : nil
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
+                TextField("", text: $model.pickQuery, prompt: Text(tr("Buscar en el portapapeles", "Search the clipboard")).foregroundStyle(.white.opacity(0.45)))
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.white)
+                    .focused($focused)
+                    .onAppear { focused = true }
+                    .accessibilityLabel(tr("Buscar en el portapapeles", "Search the clipboard"))
+            }
+            .padding(.horizontal, 10).frame(height: 30)
+            .background(.white.opacity(0.1), in: Capsule())
+            if results.isEmpty {
+                Text(model.clipboard.items.isEmpty ? tr("Aún no has copiado nada", "Nothing copied yet") : tr("Sin resultados", "No results"))
+                    .font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.45))
+                    .frame(maxWidth: .infinity, minHeight: Self.row)
+            } else {
+                ScrollViewReader { scroll in
+                    ScrollView(.vertical, showsIndicators: false) {
+                        LazyVStack(spacing: Self.gap) {
+                            ForEach(results) { item in
+                                Button { model.choose(item) } label: {
+                                    ClipRow(item: item, thumbnail: model.thumbnails[item.id], selected: item.id == selected, pinMark: true)
+                                }
+                                .buttonStyle(PressScale())
+                                .accessibilityLabel(item.accessibilityText)
+                                .accessibilityValue(item.pinned ? tr("Fijado", "Pinned") : "")
+                                .accessibilityAddTraits(item.id == selected ? .isSelected : [])
+                                .id(item.id)
+                            }
+                        }
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(height: min(CGFloat(results.count) * (Self.row + Self.gap) - Self.gap, max(73, room - 60)))
+                    .onChange(of: selected) { _, id in if let id { scroll.scrollTo(id) } }
+                }
+            }
+            HStack {
+                Text(pastes ? tr("↑↓ elegir · ↩ pegar · esc cerrar", "↑↓ choose · ↩ paste · esc close")
+                            : tr("↑↓ elegir · ↩ copiar · esc cerrar", "↑↓ choose · ↩ copy · esc close"))
+                    .foregroundStyle(.white.opacity(0.4))
+                Spacer()
+                if !model.pasteDirectly {
+                    Button(tr("Pegar directamente…", "Paste directly…")) { model.pasteDirectly = true }
+                        .buttonStyle(PressScale())
+                        .foregroundStyle(.white.opacity(0.6))
+                        .help(tr("Al elegir, se pega donde estabas escribiendo. macOS te pedirá permiso de Accesibilidad.",
+                                 "Choosing one pastes it where you were typing. macOS will ask for Accessibility permission."))
+                }
+            }
+            .font(.system(size: 11, weight: .medium))
+            .frame(height: 14)
+        }
     }
 }
 
@@ -1814,6 +2061,9 @@ private struct ClipLatest: View {
 private struct ClipRow: View {
     let item: ClipItem
     let thumbnail: NSImage?
+    /// In the search: the one ↩ takes, and a mark on pinned ones (the tab's own rows have a pin button there).
+    var selected = false
+    var pinMark = false
 
     var body: some View {
         HStack(spacing: 10) {
@@ -1832,12 +2082,15 @@ private struct ClipRow: View {
                 Text(tr("Imagen", "Image"))
             }
             Spacer(minLength: 0)
+            if pinMark, item.pinned {
+                Image(systemName: "pin.fill").font(.system(size: 10)).foregroundStyle(.white.opacity(0.5)).padding(.trailing, 4)
+            }
         }
         .font(.system(size: 12))
         .foregroundStyle(.white.opacity(0.85))
         .padding(.horizontal, 6)
         .frame(height: 34)
-        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .background(.white.opacity(selected ? 0.22 : 0.08), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
     }
 }
 
