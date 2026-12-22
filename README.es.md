@@ -49,6 +49,10 @@ Una app de barra de menú (sin icono en el Dock) que se funde con el notch y se 
 
 <p align="center"><img src="docs/estante.gif" width="680" alt="El Estante: tres imágenes seleccionadas que se convierten a HEIC una tras otra y, después, la vista de lista con los nombres completos y el tipo de archivo"></p>
 
+**Enfoque:** trabaja en rondas de 25 + 5 o 50 + 10 minutos desde la pestaña Temporizador. Un aviso te dice cuándo descansar y el tiempo que queda se ve junto al notch.
+
+<p align="center"><img src="docs/enfoque.gif" width="680" alt="Enfoque en la pestaña Temporizador: elegir una sesión, la segunda ronda en marcha, el aviso para descansar, el descanso y el tiempo que queda junto al notch cerrado"></p>
+
 **¿Sin notch?** En pantallas sin notch, Dynamic Notch es una pequeña píldora en la barra de menús. Se oculta cuando no pasa nada y baja al acercar el puntero arriba al centro o cuando llega un aviso.
 
 <p align="center"><img src="docs/sin-notch.gif" width="680" alt="En una pantalla sin notch, la píldora oculta baja bajo el puntero, se abre y después un aviso de AirPods la hace bajar sola"></p>

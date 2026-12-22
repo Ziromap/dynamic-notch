@@ -49,6 +49,10 @@ A menu bar app (no Dock icon) that blends into the notch and opens with an anima
 
 <p align="center"><img src="docs/en/shelf.gif" width="680" alt="The Shelf: three images selected and converted to HEIC one after another, then the list view with whole names and file kinds"></p>
 
+**Focus:** work in rounds of 25 + 5 or 50 + 10 minutes from the Timer tab. An alert tells you when to rest, and the time left stays beside the notch.
+
+<p align="center"><img src="docs/en/focus.gif" width="680" alt="Focus in the Timer tab: choosing a session, the second round counting down, the alert to take a break, the break, and the time left beside the closed notch"></p>
+
 **No notch?** On displays without one, Dynamic Notch is a small pill in the menu bar. It hides while nothing is going on and drops down when you point at the top center or an alert comes in.
 
 <p align="center"><img src="docs/en/no-notch.gif" width="680" alt="On a display without a notch, the hidden pill drops down under the pointer, opens, then an AirPods alert brings it down on its own"></p>
