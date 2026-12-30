@@ -29,11 +29,15 @@ final class MenuBarAppearance {
         attach()
     }
 
-    /// Reads the icon on the notch's screen (with several screens, each menu bar has its own tint).
+    /// Set by the app: the screen the island is on.
+    @ObservationIgnored var islandScreen: () -> NSScreen? = { nil }
+
+    /// Reads the icon on the island's screen (with several screens, each menu bar has its own tint).
     func attach() {
         let windows = NSApp.windows.filter { $0.className.contains("StatusBarWindow") }
-        let notched = windows.first { ($0.screen?.safeAreaInsets.top ?? 0) > 0 } ?? windows.first
-        guard let view = notched?.contentView else {
+        let display = islandScreen()?.displayID
+        let icon = windows.first { $0.screen != nil && $0.screen?.displayID == display } ?? windows.first
+        guard let view = icon?.contentView else {
             read(NSApp.effectiveAppearance)
             // The icon's window appears a moment after launch: look again a few times, then stop.
             retry?.cancel()

@@ -23,12 +23,12 @@ final class LyricsStore {
     }
 
     /// QA hook: made-up lines for the demo track, so captures never show (or fetch) a real song's lyrics.
-    func demo(for now: NowPlaying) {
+    func demo(for now: NowPlaying, from start: Int = 56) {
         let lines = ["City lights are humming low", "Every window keeps a glow", "We were racing with the night",
                      "Chasing echoes out of sight", "Hold the moment, hold it still", "Like a song that never will",
                      "Fade away beneath the sky", "Midnight drives and you and I"]
         let lrc = lines.enumerated().map { i, line in
-            let t = 56 + i * 5 // the demo starts at 1:01, mid-song
+            let t = start + i * 5 // the demo starts at 1:01, mid-song
             return String(format: "[%02d:%02d.00]%@", t / 60, t % 60, line)
         }.joined(separator: "\n")
         state[now.trackKey] = Lyrics(lrc: lrc).map(State.found)

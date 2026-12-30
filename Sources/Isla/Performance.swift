@@ -18,7 +18,7 @@ final class Performance {
 
     private(set) var cpu: Double?
     private(set) var memoryUsed: UInt64 = 0
-    let memoryTotal = ProcessInfo.processInfo.physicalMemory
+    private(set) var memoryTotal = ProcessInfo.processInfo.physicalMemory
     private(set) var heavy: [HeavyApp] = []
     @ObservationIgnored private var ticks: [UInt32]?
     @ObservationIgnored private var isDemo = false
@@ -28,6 +28,7 @@ final class Performance {
         isDemo = true
         cpu = 0.23
         memoryUsed = 11_300_000_000
+        memoryTotal = 24 << 30
         let icon = NSWorkspace.shared.icon(for: .application)
         heavy = [HeavyApp(id: -1, name: "Lumen Browser", icon: icon, bytes: 2_900_000_000, app: nil),
                  HeavyApp(id: -2, name: "Canvas Studio", icon: icon, bytes: 1_700_000_000, app: nil),

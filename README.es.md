@@ -65,7 +65,7 @@ Una app de barra de menú (sin icono en el Dock) que se funde con el notch y se 
 
 ## Qué hace
 
-- **Música:** portada, controles, barra de progreso, visualizador con los colores de la portada (Música y Spotify), letras sincronizadas (de LRCLIB, apagadas hasta que las actives), o la vista Carátulas para recorrer los álbumes de la lista.
+- **Música:** portada, controles, barra de progreso, visualizador con los colores de la portada (Música y Spotify), letras sincronizadas (de LRCLIB, apagadas hasta que las actives), o la vista Carátulas para recorrer los álbumes de la lista. Cualquier otra app que suene tiene anterior, pausa y siguiente.
 - **Actividades en vivo junto al notch:** música, cronómetro, temporizador, próximo evento, estante, Mantener despierto, volumen y cámara o micrófono en uso; hasta 3 a la vez, como en iOS.
 - **Pestañas:** reloj, calendario y recordatorios, cronómetro, temporizador (con Enfoque, tipo Pomodoro: 25 + 5 o 50 + 10, cuatro rondas), portapapeles, estante de archivos (con AirDrop), batería (Mac, AirPods y otros dispositivos), sistema, espejo (cámara) y notas rápidas que se guardan en Notas.
 - **Sistema:** CPU y memoria con las apps que más usan, Mantener despierto (1 h, 2 h o sin límite, con cuenta atrás junto al notch), el uso de Claude Code y Codex (apagado hasta que lo actives; se lee de sus registros locales y no se envía nada), baterías y almacenamiento, en el orden que elijas.
@@ -83,7 +83,7 @@ Una app de barra de menú (sin icono en el Dock) que se funde con el notch y se 
 
 La app se abre sola al iniciar sesión; puedes desactivarlo desde su menú en la barra de menú (un cuadrado con una forma arriba, como el icono de la app), donde también está **Salir**.
 
-**Requisitos:** macOS 15 o posterior; en un Mac sin notch o en una pantalla externa se muestra como una píldora. Los temas Desenfoque y Cristal necesitan macOS 26.
+**Requisitos:** macOS 15 o posterior; en un Mac sin notch o en una pantalla externa se muestra como una píldora. Con varias pantallas, deja el puntero arriba al centro de una y Dynamic Notch pasa ahí. Los temas Desenfoque y Cristal necesitan macOS 26.
 
 ## Permisos
 
@@ -93,9 +93,9 @@ Cada permiso se pide solo cuando usas la función que lo necesita:
 |---|---|
 | Automatización (Música, Spotify, Finder, Notas) | Portada y controles; archivos seleccionados para el estante; guardar notas |
 | Grabación de audio del sistema | Mover el visualizador al ritmo de la música. No graba nada |
-| Calendarios y Recordatorios | Tu próximo evento y los recordatorios de hoy |
+| Calendarios y Recordatorios | Los eventos de hoy y mañana, de los calendarios que elijas (iCloud, Google, Outlook…), y los recordatorios de hoy |
 | Cámara | La pestaña Espejo. No graba nada |
-| Accesibilidad | Solo si activas cortar y pegar archivos con ⌘X / ⌘V en Finder, o pegar directamente desde la búsqueda del portapapeles |
+| Accesibilidad | Solo si activas cortar y pegar archivos con ⌘X / ⌘V en Finder, pegar directamente desde la búsqueda del portapapeles, no tapar los menús de la app o usar los botones de apps de música que no sean Música ni Spotify |
 
 La pestaña Sistema puede liberar espacio borrando cachés que se vuelven a crear solas (navegadores, Xcode, npm…). Siempre te muestra qué va a borrar y te pregunta antes.
 

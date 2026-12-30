@@ -284,6 +284,12 @@ final class IslandModel {
         didSet { save(rememberClipboard, "rememberClipboard"); saveClipboard(now: true); if !rememberClipboard { ClipboardFile.forgetLeftovers() } }
     }
 
+    /// The closed island never covers the menus of the app in front. Off by default: it needs Accessibility permission.
+    var clearMenus = IslandModel.option("clearMenus", default: false) {
+        didSet { save(clearMenus, "clearMenus"); if clearMenus { PasteKey.ask() }; onClearMenusChange?() }
+    }
+    @ObservationIgnored var onClearMenusChange: (() -> Void)?
+
     /// ⌃⌥V clipboard · ⌃⌥S Finder selection to the shelf · ⌃⌥A Finder selection by AirDrop.
     var globalShortcuts = IslandModel.option("globalShortcuts", default: true) {
         didSet { save(globalShortcuts, "globalShortcuts"); applyShortcuts() }
@@ -402,7 +408,8 @@ final class IslandModel {
 
     /// The sections the Sistema tab shows: AI agents only when one is installed or you turned it on.
     var visibleSections: [SystemSection] {
-        systemOrder.filter { $0 != .agents || AgentMeter.available || agentUsage }
+        if QA.env["ISLA_PROMO"] != nil { return [.batteries, .performance, .awake, .storage] } // the video's own order
+        return systemOrder.filter { $0 != .agents || AgentMeter.available || agentUsage }
     }
 
     /// Moves a Sistema section just before `target` (where the drop line shows), or last with nil.
@@ -517,9 +524,14 @@ final class IslandModel {
 
     /// A live activity shows beside the notch while the island is collapsed.
     var hasActivity: Bool {
-        notice != nil || countdown != nil || stopwatch.isRunning || calendar.soon != nil || media.isPlaying
-            || showsShelfCount || awake.isOn
+        notice != nil || !menusInTheWay && (countdown != nil || stopwatch.isRunning || calendar.soon != nil || media.isPlaying
+            || showsShelfCount || awake.isOn)
     }
+
+    /// Space between the menus of the app in front and the island, set by the app while `clearMenus` is on.
+    var menuRoom = CGFloat.infinity
+    /// The live activity would cover menus: it waits, and the island is just the notch. A notice still flashes by.
+    var menusInTheWay: Bool { menuRoom.isFinite && menuRoom < CompactActivity.sideWidth(self) }
 
     /// Files waiting on the shelf show as a count beside the notch (an option: it keeps the island wider).
     var showsShelfCount: Bool { shelfBadge && !shelf.shelf.items.isEmpty && !hiddenTabs.contains(.shelf) }
@@ -570,7 +582,7 @@ final class IslandModel {
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in MainActor.assumeIsolated { self?.updateMeter() } }
-        media.start()
+        if QA.env["ISLA_PROMO"] == nil { media.start() } // nor the music you have on
         volume.onChange = { [weak self] in
             guard let self, self.volumeNotice, !self.expanded, !self.hiddenForFullScreen, let level = self.volume.level else { return }
             // A device or privacy notice up now matters more than a volume step.
@@ -595,7 +607,7 @@ final class IslandModel {
             guard let self, !self.hiddenForFullScreen else { return }
             self.present(.meeting(event), sound: "Glass", for: 12)
         }
-        calendar.start()
+        if QA.env["ISLA_PROMO"] == nil { calendar.start() }
         updates.onNew = { [weak self] version in
             // Hidden in full screen: not marked as told, so the next check tries again.
             guard let self, !self.hiddenForFullScreen else { return }
@@ -603,8 +615,8 @@ final class IslandModel {
             self.present(.update(version: version), sound: "Tink", for: 8)
         }
         updates.start()
-        applyShortcuts()
-        if finderCut { cutter.setEnabled(true, ask: false) }
+        if QA.env["ISLA_PROMO"] == nil { applyShortcuts() }
+        if finderCut, QA.env["ISLA_PROMO"] == nil { cutter.setEnabled(true, ask: false) }
         storage.onCleaningFinished = { [weak self] in
             // Leave the result up a moment, then close if you've moved away.
             Task { [weak self] in
@@ -702,6 +714,9 @@ final class IslandModel {
             self.onHoverExpandedChange?(true)
         }
     }
+
+    /// The island was put under the pointer. If it leaves before the new view sees it, no exit would come.
+    func pointerArrived() { hover(true); watchForExit() }
 
     @ObservationIgnored private var exitWatch: [Any] = []
 
@@ -840,6 +855,7 @@ final class IslandModel {
     /// Shows an alert; one already up isn't covered: the new one waits its turn, so none is lost.
     /// An alert stays while the pointer is on it (you may be reaching for its button).
     private func present(_ alert: IslandAlert, sound: String, for seconds: Double = 5) {
+        guard QA.env["ISLA_PROMO"] == nil else { return } // nor your devices or meetings
         if let current = self.alert {
             if current != alert, !queuedAlerts.contains(where: { $0.alert == alert }) {
                 queuedAlerts.append((alert, sound, seconds))
@@ -866,6 +882,7 @@ final class IslandModel {
     @ObservationIgnored private var queuedAlerts: [(alert: IslandAlert, sound: String, seconds: Double)] = []
 
     func show(_ notice: IslandNotice, for seconds: Double = 4) {
+        guard QA.env["ISLA_PROMO"] == nil else { return }
         self.notice = notice
         noticeTask?.cancel()
         noticeTask = Task { [weak self] in
@@ -1010,6 +1027,7 @@ final class IslandModel {
     // MARK: Clipboard
 
     private func readPasteboard() {
+        guard QA.env["ISLA_PROMO"] == nil else { return } // the video never shows what you copy
         let board = NSPasteboard.general
         guard board.changeCount != lastChangeCount else { return }
         lastChangeCount = board.changeCount
@@ -1035,7 +1053,7 @@ final class IslandModel {
 
     /// Adds to the history; false when there was nothing worth keeping (blank text, a huge image).
     @discardableResult
-    private func record(_ content: ClipContent) -> Bool {
+    func record(_ content: ClipContent) -> Bool {
         guard let item = clipboard.add(content) else { return false }
         Task { [weak self] in await self?.loadThumbnail(item) }
         dropThumbnails()

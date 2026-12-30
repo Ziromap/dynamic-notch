@@ -24,6 +24,15 @@ final class CalendarMonitor {
     /// Results of an older fetch that finish late must not overwrite a newer one.
     @ObservationIgnored private var reminderGeneration = 0
 
+    /// An account ("iCloud", "Google"…) with its calendars, for the filter.
+    struct Account: Identifiable, Equatable { var id: String; var name: String; var calendars: [Item] }
+    struct Item: Identifiable, Equatable { var id: String; var name: String; var color: [Double] }
+    private(set) var filter: [Account] = []
+    /// Turned off in the filter: neither listed nor announced. The hidden ones are kept, so a new calendar shows up by itself.
+    private(set) var hidden = Set(UserDefaults.standard.stringArray(forKey: "hiddenCalendars") ?? [])
+    /// Every calendar's, so turning one on or off doesn't read them all again.
+    @ObservationIgnored private var everyEvent: [AgendaEvent] = []
+
     @ObservationIgnored private let store = EKEventStore()
     @ObservationIgnored private var wakeTask: Task<Void, Never>?
     @ObservationIgnored private var isDemo = false
@@ -50,7 +59,7 @@ final class CalendarMonitor {
         guard events != access || reminders != reminderAccess else { return }
         access = events
         reminderAccess = reminders
-        if events != .granted { self.events = [] }
+        if events != .granted { self.events = []; everyEvent = []; filter = [] }
         if reminders != .granted { self.reminders = [] }
         reload()
     }
@@ -89,29 +98,69 @@ final class CalendarMonitor {
         }
     }
 
-    /// QA hook: fake events for screenshots.
-    func demo() {
+    func show(_ ids: [String], _ visible: Bool) {
+        if visible { hidden.subtract(ids) } else { hidden.formUnion(ids) }
+        if !isDemo { UserDefaults.standard.set(hidden.sorted(), forKey: "hiddenCalendars") }
+        events = everyEvent.filter { !hidden.contains($0.calendarID) }
+        refreshSoon(announce: false) // you're looking at the list: no alert on top of it
+    }
+
+    func showAll() { show(Array(hidden), true) }
+
+    /// QA hook: fake events for screenshots. `filtered`: one calendar turned off.
+    func demo(filtered: Bool = false) {
         let now = Date()
         isDemo = true
         access = .granted
-        events = [
+        let work = Item(id: "work", name: tr("Trabajo", "Work"), color: [0.2, 0.6, 1])
+        let personal = Item(id: "personal", name: "Personal", color: [1, 0.6, 0.1])
+        let project = Item(id: "project", name: tr("Proyectos", "Projects"), color: [0.4, 0.8, 0.4])
+        let holidays = Item(id: "holidays", name: tr("Festivos", "Holidays"), color: [0.75, 0.45, 0.95])
+        filter = [Account(id: "g", name: "Google", calendars: [work, project]), Account(id: "i", name: "iCloud", calendars: [personal, holidays])]
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now)) ?? now
+        everyEvent = [
             AgendaEvent(id: "1", title: tr("Reunión de diseño", "Design review"), start: now.addingTimeInterval(240), end: now.addingTimeInterval(2040),
-                        meetingURL: URL(string: "https://meet.google.com/abc-defg-hij"), color: [0.2, 0.6, 1]),
+                        meetingURL: URL(string: "https://meet.google.com/abc-defg-hij"), color: work.color, calendarID: work.id, calendarName: work.name),
             AgendaEvent(id: "2", title: tr("Comida con Ana", "Lunch with Ana"), start: now.addingTimeInterval(7200), end: now.addingTimeInterval(10800),
-                        location: "Café Central", color: [1, 0.6, 0.1]),
+                        location: "Café Central", color: personal.color, calendarID: personal.id, calendarName: personal.name),
             AgendaEvent(id: "3", title: tr("Entrega del proyecto", "Project deadline"), start: Calendar.current.startOfDay(for: now),
-                        end: Calendar.current.startOfDay(for: now).addingTimeInterval(86400), isAllDay: true, color: [0.4, 0.8, 0.4]),
+                        end: Calendar.current.startOfDay(for: now).addingTimeInterval(86400), isAllDay: true, color: project.color, calendarID: project.id, calendarName: project.name),
+            AgendaEvent(id: "4", title: tr("Día festivo", "Public holiday"), start: tomorrow, end: tomorrow.addingTimeInterval(86400), isAllDay: true,
+                        color: holidays.color, calendarID: holidays.id, calendarName: holidays.name),
+            AgendaEvent(id: "5", title: tr("Llamada con el cliente", "Client call"), start: tomorrow.addingTimeInterval(36000), end: tomorrow.addingTimeInterval(37800),
+                        color: work.color, calendarID: work.id, calendarName: work.name),
         ]
+        hidden = filtered ? [holidays.id] : []
+        events = everyEvent.filter { !hidden.contains($0.calendarID) }
         reminderAccess = .granted
         reminders = [
             AgendaReminder(id: "r1", title: tr("Pagar la luz", "Pay the electricity bill"), due: now.addingTimeInterval(-86400)),
             AgendaReminder(id: "r2", title: tr("Llamar al dentista", "Call the dentist"), due: now.addingTimeInterval(3 * 3600), hasTime: true,
                            color: [0.2, 0.6, 1]),
         ]
-        refreshSoon()
+        refreshSoon(announce: QA.env["ISLA_EXPANDED"] == nil) // open for a capture: the alert would cover the tab
+    }
+
+    /// Where clicking an event takes you.
+    enum Opener: String, CaseIterable { case apple, google, outlook }
+    static var opener: Opener { UserDefaults.standard.string(forKey: "calendarApp").flatMap(Opener.init(rawValue:)) ?? .apple }
+
+    /// System Settings › Internet Accounts: Google, Microsoft and others added there show up here by themselves.
+    static func openAccounts() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Internet-Accounts-Settings.extension")!)
     }
 
     static func open(_ event: AgendaEvent) {
+        switch opener {
+        case .google: NSWorkspace.shared.open(Agenda.googleDay(of: event.start)); return
+        case .outlook:
+            // Outlook has no public link to a day: its app if it's here, or its calendar on the web.
+            if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.microsoft.Outlook") {
+                NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
+            } else { NSWorkspace.shared.open(URL(string: "https://outlook.office.com/calendar/")!) }
+            return
+        case .apple: break
+        }
         // Calendar's own link to an event; falls back to opening the app.
         let encoded = event.itemID.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
         if let url = URL(string: "ical://ekevent/\(encoded)?method=show&options=more"), NSWorkspace.shared.open(url) { return }
@@ -121,6 +170,15 @@ final class CalendarMonitor {
     static func openPrivacySettings(_ pane: String) {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)")!)
     }
+
+    /// The accounts with calendars on this Mac ("iCloud", "Google"…), for Ajustes.
+    var accounts: [String] {
+        guard access == .granted, !isDemo else { return [] }
+        return store.sources.filter { [.calDAV, .exchange, .mobileMe].contains($0.sourceType) && !$0.calendars(for: .event).isEmpty }.map(\.title)
+    }
+
+    /// Google, Outlook or another account is already here, not just iCloud.
+    var hasOtherAccounts: Bool { isDemo || accounts.contains { $0 != "iCloud" } }
 
     private static var currentAccess: Access { access(for: .event) }
 
@@ -165,25 +223,37 @@ final class CalendarMonitor {
         }
     }
 
-    /// Today and tomorrow, across all calendars.
+    private static func rgb(_ color: NSColor) -> [Double] {
+        let color = color.usingColorSpace(.sRGB) ?? .systemRed
+        return [color.redComponent, color.greenComponent, color.blueComponent].map(Double.init)
+    }
+
+    /// Today and tomorrow, across the calendars you see.
     private func reloadEvents() {
-        guard access == .granted else { return refreshSoon() }
+        guard access == .granted, !isDemo else { return refreshSoon() }
+        let calendars = store.calendars(for: .event)
+        filter = Dictionary(grouping: calendars) { $0.source?.sourceIdentifier ?? "" }.map { id, calendars in
+            let source = calendars[0].source
+            return Account(id: id, name: source?.sourceType == .local ? tr("En este Mac", "On My Mac") : source?.title ?? tr("Otros", "Other"),
+                           calendars: calendars.map { Item(id: $0.calendarIdentifier, name: $0.title, color: Self.rgb($0.color)) }
+                               .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending })
+        }.sorted { ($0.name, $0.id) < ($1.name, $1.id) }
         let now = Date()
         let end = Calendar.current.date(byAdding: .day, value: 2, to: Calendar.current.startOfDay(for: now)) ?? now
         let predicate = store.predicateForEvents(withStart: now.addingTimeInterval(-86400), end: end, calendars: nil)
-        events = store.events(matching: predicate).filter { $0.status != .canceled }.map { event in
-            let color = event.calendar.color.usingColorSpace(.sRGB) ?? .systemRed
-            return AgendaEvent(id: "\(event.calendarItemIdentifier)@\(event.startDate.timeIntervalSince1970)",
+        everyEvent = store.events(matching: predicate).filter { $0.status != .canceled }.map { event in
+            AgendaEvent(id: "\(event.calendarItemIdentifier)@\(event.startDate.timeIntervalSince1970)",
                                itemID: event.calendarItemIdentifier, title: event.title ?? tr("Sin título", "Untitled"),
                                start: event.startDate, end: event.endDate, isAllDay: event.isAllDay,
                                location: event.location?.isEmpty == false ? event.location : nil,
                                meetingURL: Agenda.meetingURL(in: [event.url?.absoluteString, event.location, event.notes]),
-                               color: [color.redComponent, color.greenComponent, color.blueComponent].map(Double.init))
+                               color: Self.rgb(event.calendar.color), calendarID: event.calendar.calendarIdentifier, calendarName: event.calendar.title)
         }
+        events = everyEvent.filter { !hidden.contains($0.calendarID) }
         refreshSoon()
     }
 
-    private func refreshSoon() {
+    private func refreshSoon(announce: Bool = true) {
         let now = Date()
         soon = Agenda.soon(events, now: now)
         // Every event entering the 5-minute window, once. Keyed by title and start, so the same meeting
@@ -193,7 +263,7 @@ final class CalendarMonitor {
             let key = Announced(title: event.title, start: event.start)
             guard !announced.contains(key) else { continue }
             announced.insert(key)
-            onSoon?(event)
+            if announce { onSoon?(event) }
         }
         wakeTask?.cancel()
         // Wake at the next event boundary, or at midnight so the "today and tomorrow" window moves on.

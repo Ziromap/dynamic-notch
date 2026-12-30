@@ -57,6 +57,7 @@ struct CoverFlowPlayer<Controls: View>: View {
         .onDisappear { media.stopAlbums() }
         // Covers follow your eyes: the ones around the album you scrolled to.
         .onChange(of: centred) { loadCovers() }
+        .onChange(of: media.demoCentred) { _, id in centred = id } // promo video only
         // A new song: read the row again only if the playlist moved on.
         .onChange(of: now.trackKey) { media.loadAlbums() }
         // Another album started: follow it only if you were watching the one before (or the album you picked

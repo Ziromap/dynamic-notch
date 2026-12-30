@@ -22,6 +22,8 @@ final class MediaMonitor {
             }
         }
     }
+    /// What plays when it's neither Music nor Spotify.
+    let other = OtherPlayer()
     @ObservationIgnored var onPlayingChange: (() -> Void)?
     private(set) var artwork: NSImage?
     /// Average artwork color, brightened, for the waveform (like iOS).
@@ -60,7 +62,7 @@ final class MediaMonitor {
         ) { [weak self] note in
             let id = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
             MainActor.assumeIsolated {
-                guard let self, self.nowPlaying?.player.bundleID == id else { return }
+                guard let self, !self.isDemo, self.nowPlaying?.player.bundleID == id else { return }
                 self.nowPlaying = nil
             }
         }
@@ -79,11 +81,11 @@ final class MediaMonitor {
     /// QA hook: a fake playing track, for screenshots and the CPU check.
     func demo() {
         isDemo = true
-        nowPlaying = NowPlaying(player: .music, title: "Midnight City", artist: "M83", album: "Hurry Up, We're Dreaming",
+        nowPlaying = NowPlaying(player: .music, title: "Neon Tide", artist: "Aura Vale", album: "City of Glass",
                                 isPlaying: true, duration: 243, elapsed: 61)
         // Album view: a believable playlist with drawn covers.
         let demoAlbums = [("Night Drive", "Lumen"), ("Coral", "Tidepool"), ("Afterglow", "Saffron"),
-                          ("Hurry Up, We're Dreaming", "M83"), ("Ember", "Kiln"), ("Static Bloom", "Neon Parade"),
+                          ("City of Glass", "Aura Vale"), ("Ember", "Kiln"), ("Static Bloom", "Neon Parade"),
                           ("Glass Garden", "Mira"), ("Solstice", "North Atlas")]
         albums = CoverFlow.albums(demoAlbums.map { (album: $0.0, artist: $0.1) })
         let palettes: [[NSColor]] = [[.systemIndigo, .systemTeal], [.systemOrange, .systemPink], [.systemYellow, .systemOrange],
@@ -103,6 +105,21 @@ final class MediaMonitor {
         }
         repeatMode = .all
         shuffle = false
+    }
+
+    /// Promo video: the album view glides to this album.
+    private(set) var demoCentred: String?
+    func demoCentre(_ index: Int) { demoCentred = albums[index].id }
+
+    /// Promo video: that album starts, with its own cover and colors.
+    func demoPlay(_ index: Int, title: String, colors: [Color]) {
+        guard isDemo else { return }
+        let album = albums[index]
+        nowPlaying = NowPlaying(player: .music, title: title, artist: album.artist, album: album.title,
+                                isPlaying: true, duration: 214, elapsed: 0)
+        artwork = covers[album.key]
+        palette = colors
+        tint = colors[0]
     }
 
     private func received(_ info: [AnyHashable: Any], from player: MediaPlayer) {
@@ -129,8 +146,14 @@ final class MediaMonitor {
             // Asking can block until the user answers the system prompt, so it runs off the main thread.
             let status = await Self.permission(for: player, ask: true)
             needsPermission = status == OSStatus(errAEEventNotPermitted)
-            guard status == noErr else { return }
-            _ = await Self.run(player, command.rawValue) { _ in true }
+            let asked = Date()
+            guard status == noErr, await Self.run(player, command.rawValue, { _ in true }) == true else {
+                // Denied, or the player refused: the media keys do the same if you've allowed them. Not after a
+                // timeout (2 s): the player may still obey, and it would skip twice.
+                if status == OSStatus(errAEEventNotPermitted) || status == noErr && Date().timeIntervalSince(asked) < 1.5,
+                   PasteKey.allowed { MediaKey.press(command); needsPermission = false }
+                return
+            }
             loadArtworkIfAllowed() // just allowed: fetch what we couldn't before
         }
     }
@@ -153,7 +176,8 @@ final class MediaMonitor {
     }
 
     func seek(to seconds: TimeInterval) {
-        guard !isDemo, let player = nowPlaying?.player else { return }
+        if isDemo { nowPlaying?.elapsed = seconds; nowPlaying?.updated = Date(); return }
+        guard let player = nowPlaying?.player else { return }
         Task {
             let status = await Self.permission(for: player, ask: true)
             needsPermission = status == OSStatus(errAEEventNotPermitted)

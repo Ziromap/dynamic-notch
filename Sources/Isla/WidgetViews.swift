@@ -85,7 +85,7 @@ struct CompactActivity: View {
     /// Like iPhone with more than one thing going on: the next ones wait in small circles beside the island,
     /// three live activities at most (the island and two circles).
     static func extras(_ model: IslandModel) -> [String] {
-        guard model.notice == nil, !model.expanded else { return [] }
+        guard model.notice == nil, !model.expanded, !model.menusInTheWay else { return [] }
         // A circle's click opens a tab: not one hidden in Ajustes.
         let shown = running(model).dropFirst().filter { model.visibleTabs.contains(tab(for: $0)) }
         return Array(shown.prefix(2))
@@ -536,8 +536,19 @@ struct MusicWidget: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        player.task { // only while the tab is open
+            while !Task.isCancelled {
+                if media.isPlaying { media.other.forget() } else { media.other.refresh(except: media.nowPlaying?.player.bundleID) }
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+
+    @ViewBuilder private var player: some View {
         // Lyrics take the covers' place, like Música's lyrics view: the player with the words under it.
-        if let now = media.nowPlaying, coverFlow, lyrics == nil {
+        if !media.isPlaying, let app = media.other.app {
+            OtherPlayerView(other: media.other, app: app, volume: volume)
+        } else if let now = media.nowPlaying, coverFlow, lyrics == nil {
             CoverFlowPlayer(media: media, now: now) { centredControls(now); permissionNote(now) }
                 .onAppear { media.resync(); media.readModes() }
         } else if let now = media.nowPlaying {
@@ -612,7 +623,7 @@ struct MusicWidget: View {
         } else {
             VStack(spacing: 6) {
                 Image(systemName: "music.note").font(.system(size: 26, weight: .medium)).foregroundStyle(.white.opacity(0.35))
-                Text(tr("Nada sonando · reproduce algo en Música o Spotify", "Nothing playing · play something in Music or Spotify"))
+                Text(tr("Nada sonando · reproduce algo en Música, Spotify u otra app", "Nothing playing · play something in Music, Spotify or another app"))
                     .font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.4))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -660,9 +671,12 @@ extension MusicWidget {
 
     @ViewBuilder func permissionNote(_ now: NowPlaying) -> some View {
         if media.needsPermission {
-            Text(tr("Permite a Dynamic Notch controlar \(now.player.displayName) en Ajustes › Privacidad y seguridad › Automatización",
-                     "Allow Dynamic Notch to control \(now.player.displayName) in System Settings › Privacy & Security › Automation"))
-                .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.5))
+            Button { CalendarMonitor.openPrivacySettings("Privacy_Automation") } label: {
+                Text(tr("Los botones necesitan permiso: activa \(now.player.displayName) en Ajustes › Privacidad y seguridad › Automatización › Dynamic Notch (si ya lo está, apágalo y enciéndelo)",
+                        "The buttons need permission: turn on \(now.player.displayName) in System Settings › Privacy & Security › Automation › Dynamic Notch (if it’s already on, turn it off and on)"))
+                    .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.6)).multilineTextAlignment(.leading)
+            }
+            .buttonStyle(PressScale())
         }
     }
 
@@ -1466,11 +1480,21 @@ extension AgendaEvent {
 
 struct CalendarWidget: View {
     let calendar: CalendarMonitor
+    @State private var filtering = QA.env["ISLA_CALENDAR"] == "filter"
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Past these, a day ends in "and 3 more".
+    private static let perDay = 6
 
     var body: some View {
         VStack(spacing: 12) {
-            content
-            RemindersSection(calendar: calendar)
+            if filtering && hasFilter {
+                filterButton
+                CalendarFilter(calendar: calendar)
+            } else {
+                // On the line of "Hoy", to leave the height to the events.
+                content.overlay(alignment: .topTrailing) { if hasFilter { filterButton } }
+                RemindersSection(calendar: calendar)
+            }
         }
         .onAppear { calendar.refreshAccess() } // you may have just changed it in System Settings
     }
@@ -1486,16 +1510,61 @@ struct CalendarWidget: View {
         case .granted:
             // Re-evaluated every minute: "en 25 min" counts down, ended events drop off.
             TimelineView(.everyMinute) { context in
-                let upcoming = Agenda.upcoming(calendar.events, now: context.date, limit: 4)
-                if upcoming.isEmpty {
-                    message("calendar", tr("Nada más en tu calendario por hoy ni mañana", "Nothing else on your calendar today or tomorrow"), action: nil)
+                let days = Agenda.byDay(calendar.events, now: context.date)
+                if days.isEmpty {
+                    message("calendar", !someHidden
+                                ? tr("Nada más en tu calendario por hoy ni mañana", "Nothing else on your calendar today or tomorrow")
+                                : tr("Nada más hoy ni mañana en los calendarios que ves", "Nothing else today or tomorrow in the calendars you see"),
+                            action: addAccount)
                 } else {
-                    VStack(spacing: 6) {
-                        ForEach(upcoming) { EventRow(event: $0, now: context.date) { CalendarMonitor.open($0) } }
+                    VStack(spacing: 12) {
+                        ForEach(days, id: \.day) { day, events in
+                            let shown = Agenda.fitting(events, limit: Self.perDay)
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(day <= context.date ? tr("Hoy", "Today") : tr("Mañana", "Tomorrow"))
+                                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.45))
+                                    .padding(.leading, 4).accessibilityAddTraits(.isHeader)
+                                    .frame(minHeight: day == days[0].day && hasFilter ? 24 : 0) // beside the filter
+                                ForEach(shown) { EventRow(event: $0, now: context.date) { CalendarMonitor.open($0) } }
+                                if events.count > shown.count, let first = events.first {
+                                    Button(tr("y \(events.count - Self.perDay) más", "and \(events.count - Self.perDay) more")) { CalendarMonitor.open(first) }
+                                        .buttonStyle(PressScale())
+                                        .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.55)).padding(.leading, 4)
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+
+    private var someHidden: Bool { calendar.filter.contains { $0.calendars.contains { calendar.hidden.contains($0.id) } } }
+    /// With a single calendar there's nothing to choose, unless it's the one turned off.
+    private var hasFilter: Bool {
+        calendar.access == .granted && (filtering || someHidden || calendar.filter.reduce(0) { $0 + $1.calendars.count } > 1)
+    }
+
+    private var filterButton: some View {
+        let all = calendar.filter.flatMap(\.calendars), seen = all.count { !calendar.hidden.contains($0.id) }
+        return HStack {
+            Spacer()
+            Button { withAnimation(reduceMotion ? IslandMotion.reduced : .spring(response: 0.3, dampingFraction: 1)) { filtering.toggle() } } label: {
+                Label(filtering ? tr("Listo", "Done")
+                        : seen == all.count ? tr("Todos los calendarios", "All calendars") : tr("\(seen) de \(all.count) calendarios", "\(seen) of \(all.count) calendars"),
+                      systemImage: filtering ? "checkmark" : "line.3.horizontal.decrease")
+                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.8))
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(.white.opacity(0.1), in: Capsule())
+            }
+            .buttonStyle(PressScale())
+            .help(tr("Elegir qué calendarios ver", "Choose which calendars to see"))
+        }
+    }
+
+    private var addAccount: (String, () -> Void)? {
+        if calendar.hasOtherAccounts { return nil }
+        return (tr("Añadir Google u Outlook…", "Add Google or Outlook…"), { CalendarMonitor.openAccounts() })
     }
 
     private func message(_ icon: String, _ text: String, action: (String, () -> Void)?) -> some View {
@@ -1519,6 +1588,53 @@ struct CalendarWidget: View {
         let minutes = Int((date.timeIntervalSince(now) / 60).rounded(.up))
         if minutes <= 0 { return tr("ahora", "now") }
         return minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h" + (minutes % 60 == 0 ? "" : " \(minutes % 60) min")
+    }
+}
+
+/// Which calendars you see, by account. The ones turned off don't announce their events either.
+private struct CalendarFilter: View {
+    let calendar: CalendarMonitor
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(calendar.filter) { account in
+                let ids = account.calendars.map(\.id), anySeen = !calendar.hidden.isSuperset(of: ids)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(account.name).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.45))
+                            .accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        if ids.count > 1 {
+                            Button(anySeen ? tr("Ocultar todos", "Hide all") : tr("Ver todos", "Show all")) { calendar.show(ids, !anySeen) }
+                                .buttonStyle(PressScale())
+                                .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
+                                .accessibilityLabel(anySeen ? tr("Ocultar todos los de \(account.name)", "Hide all from \(account.name)")
+                                                            : tr("Ver todos los de \(account.name)", "Show all from \(account.name)"))
+                        }
+                    }
+                    .padding(.horizontal, 4)
+                    ForEach(account.calendars) { row($0) }
+                }
+            }
+        }
+    }
+
+    private func row(_ item: CalendarMonitor.Item) -> some View {
+        let seen = !calendar.hidden.contains(item.id)
+        return Button { calendar.show([item.id], !seen) } label: {
+            HStack(spacing: 10) {
+                Image(systemName: seen ? "checkmark.circle.fill" : "circle").font(.system(size: 16))
+                    .foregroundStyle(Color(red: item.color[0], green: item.color[1], blue: item.color[2]))
+                    .contentTransition(.symbolEffect(.replace)).accessibilityHidden(true)
+                Text(item.name).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(seen ? 1 : 0.5)).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressScale())
+        .accessibilityValue(seen ? tr("Activado", "On") : tr("Desactivado", "Off"))
     }
 }
 
@@ -1643,13 +1759,12 @@ struct EventRow: View {
     private var detail: String {
         let time: String
         if event.isAllDay {
-            time = (Calendar.current.isDateInTomorrow(event.start) ? tr("Mañana · ", "Tomorrow · ") : "") + tr("Todo el día", "All day")
+            time = tr("Todo el día", "All day")
         } else {
-            let day = Calendar.current.isDateInTomorrow(event.start) ? tr("Mañana · ", "Tomorrow · ") : ""
-            time = day + event.start.formatted(date: .omitted, time: .shortened) + " – "
+            time = event.start.formatted(date: .omitted, time: .shortened) + " – "
                 + event.end.formatted(date: .omitted, time: .shortened)
         }
-        return [time, event.location].compactMap { $0 }.joined(separator: " · ")
+        return [time, event.calendarName, event.location].compactMap { $0 }.joined(separator: " · ")
     }
 }
 

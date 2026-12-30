@@ -200,6 +200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if env["ISLA_TIMER"] != nil { model.startTimer(minutes: 5) }
         if let state = env["ISLA_FOCUS"] { model.demoFocus(state) }
         if env["ISLA_MUSIC"] != nil { model.media.demo() }
+        if env["ISLA_OTHER"] != nil { model.media.other.demo() } // Música with an app that isn't Music or Spotify
         if let minutes = env["ISLA_AWAKE"].flatMap(Double.init) { model.awake.start(for: minutes * 60) }
         if env["ISLA_AI"] != nil { model.agents.demo() } // with ISLA_PERF; turn the section on with defaults
         if env["ISLA_PERF"] != nil { model.performance.demo() } // made-up apps: captures never show what's running
@@ -217,7 +218,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             UserDefaults.standard.set(saved, forKey: "coverFlow")
         }
         if env["ISLA_CLIPBOARD"] != nil { // QA: sample copies, without reading the real clipboard
-            for text in [tr("Nota de la reunión", "Meeting notes"), "https://www.apple.com/macbook-air/",
+            for text in [tr("Nota de la reunión", "Meeting notes"), "https://forum.example/notch-tips",
                          tr("Hola equipo,\nos comparto el resumen de la semana.\nRevisen los puntos pendientes.",
                             "Hi team,\nhere is this week's summary.\nPlease review the open items.")] {
                 _ = model.clipboard.add(.text(text))
@@ -237,7 +238,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model.tools.demo(mode, result: ["result", "palette", "dates-result"].contains(tools))
         }
         if let note = env["ISLA_NOTE"] { model.notes.draft = note } // QA: saved under "quickNote"; delete it after
-        if env["ISLA_CALENDAR"] != nil { model.calendar.demo() }
+        if env["ISLA_CALENDAR"] != nil { model.calendar.demo(filtered: env["ISLA_CALENDAR"] == "filter") }
         if env["ISLA_STORAGE"] != nil { model.storage.demo() } // QA: a sample cleanup list, no script run
         if let files = env["ISLA_SHELF"] { // QA: shelve these paths (":"-separated) for screenshots
             model.shelf.add(files.split(separator: ":").map { URL(fileURLWithPath: String($0)) })
@@ -301,6 +302,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 model.shelf.remove(URL(fileURLWithPath: file).standardizedFileURL) // the shelf keeps standardized URLs
             }
         }
+        if let scene = env["ISLA_PROMO"] { model.playPromo(scene) } // promo video: one scripted scene
         if env["ISLA_CYCLE"] != nil { // QA: opens and closes every 2 s to check the animation
             Task { [model] in
                 while true { try? await Task.sleep(for: .seconds(2)); model.expanded.toggle() }
@@ -357,7 +359,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.onHoverExpandedChange = { [weak self] open in self?.setKeyboardFocus(open) }
         model.onExitWatch = { [weak self] on in self?.panel.acceptsMouseMovedEvents = on }
         panel.allowsKey = { [weak model] in
-            guard let model, env["ISLA_CLIPBOARD"]?.hasPrefix("pick") != true else { return false }
+            guard let model, env["ISLA_CLIPBOARD"]?.hasPrefix("pick") != true,
+                  env["ISLA_PROMO"] == nil else { return false }
             return model.expanded && !model.hiddenForFullScreen
         }
         if let seconds = env["ISLA_TOOLS_TOUR"].flatMap(Double.init) { // README: the four tools in turn, demo data
@@ -382,9 +385,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                                    heights: model.heights)
                                       : self.notch.size
             if model.expanded { size.height += IslandView.floatDrop(gap: self.gap) }
+            else if self.gap > 0 { size = IslandView.pillArea(model, pill: size) }
             let rect = NSRect(x: self.notch.midX - size.width / 2, y: self.notch.maxY - size.height,
                               width: size.width, height: size.height)
-            return rect.contains(NSEvent.mouseLocation)
+            return NSMouseInRect(NSEvent.mouseLocation, rect, false) // counts the screen's very top edge, `contains` doesn't
         }
         panel.picking = { [weak model] in model?.picking ?? false }
         panel.onPickKey = { [weak model] key in
@@ -417,6 +421,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 UserDefaults.standard.set(path, forKey: "loginItemPath")
             }
         }
+        model.menuBar.islandScreen = { [weak self] in self?.islandScreen }
+        model.onClearMenusChange = { [weak self] in self?.watchFullScreen() }
         model.onNotchExtraChange = { [weak self] in self?.place(keepState: true) }
         layout()
         NotificationCenter.default.addObserver(self, selector: #selector(layout),
@@ -442,6 +448,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 try? await Task.sleep(for: .seconds(delay))
                 guard !Task.isCancelled, let self else { return }
                 self.checkFullScreen()
+                await self.readMenus()
+            }
+            if let self, self.model.clearMenus, self.menus == nil, !self.hiddenForFullScreen { // still launching: once more
+                try? await Task.sleep(for: .seconds(8))
+                guard !Task.isCancelled else { return }
+                await self.readMenus()
             }
             while let self, self.hiddenForFullScreen, !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(3))
@@ -450,22 +462,59 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// The front app's menus: where the row starts (from its screen's left edge) and each one's width. nil: unknown.
+    private var menus: (start: CGFloat, widths: [CGFloat])?
+
+    /// Reads them when an app comes to the front, never polled. They're the same on every screen's menu bar.
+    private func readMenus() async {
+        let pid = NSWorkspace.shared.menuBarOwningApplication?.processIdentifier
+        if let fake = QA.env["ISLA_MENUS"].flatMap(Double.init) { menus = (0, [fake]) } // QA: menus this wide
+        else if model.clearMenus, PasteKey.allowed, let pid, pid != getpid() {
+            // Off the main thread: a busy app can take its time to answer.
+            let frames = await Task.detached { Self.menuFrames(of: pid) }.value
+            guard !Task.isCancelled else { return } // another app came forward meanwhile
+            let screen = frames.first.flatMap { first in
+                NSScreen.screens.compactMap(\.displayID).map(CGDisplayBounds).first { $0.contains(CGPoint(x: first.midX, y: first.midY)) }
+            }
+            menus = screen.map { screen in (frames[0].minX - screen.minX, frames.map(\.width)) }
+        } else { menus = nil }
+        guard let screen = islandScreen else { return }
+        let room = menuRoom(for: notch, on: screen)
+        if model.menuRoom != room { model.menuRoom = room }
+        for door in doors { if let screen = door.screen(in: NSScreen.screens) { door.setFrame(doorArea(on: screen), display: false) } }
+    }
+
+    private func menuRoom(for island: NSRect, on screen: NSScreen) -> CGFloat {
+        menus.map { NotchGeometry.menuRoom(start: $0.start, menus: $0.widths, island: island.minX - screen.frame.minX) } ?? .infinity
+    }
+
+    private nonisolated static func menuFrames(of pid: pid_t) -> [CGRect] {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.5)
+        var bar: CFTypeRef?, items: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXMenuBarAttribute as CFString, &bar) == .success,
+              let bar, CFGetTypeID(bar) == AXUIElementGetTypeID(),
+              AXUIElementCopyAttributeValue(bar as! AXUIElement, kAXChildrenAttribute as CFString, &items) == .success,
+              let items = items as? [AXUIElement] else { return [] }
+        return items.compactMap { item in
+            var origin: CFTypeRef?, extent: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(item, kAXPositionAttribute as CFString, &origin) == .success,
+                  AXUIElementCopyAttributeValue(item, kAXSizeAttribute as CFString, &extent) == .success,
+                  let origin, let extent, CFGetTypeID(origin) == AXValueGetTypeID(), CFGetTypeID(extent) == AXValueGetTypeID() else { return nil }
+            var rect = CGRect.zero
+            guard AXValueGetValue(origin as! AXValue, .cgPoint, &rect.origin), AXValueGetValue(extent as! AXValue, .cgSize, &rect.size) else { return nil }
+            return rect
+        }
+    }
+
     /// Hides the island while the app in front fills the notch's screen, and brings it back after.
     @objc private func checkFullScreen() {
-        guard let screen = panel.screen ?? NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }),
-              let display = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID,
-              let front = NSWorkspace.shared.frontmostApplication else { return }
-        let info = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID)
-            as? [[String: Any]] ?? []
-        let windows = info.compactMap { window -> FullScreen.Window? in
-            guard let pid = window[kCGWindowOwnerPID as String] as? Int32,
-                  let owner = window[kCGWindowOwnerName as String] as? String,
-                  let layer = window[kCGWindowLayer as String] as? Int,
-                  let bounds = (window[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) })
-            else { return nil }
-            return FullScreen.Window(pid: pid, owner: owner, layer: layer, bounds: bounds)
+        for door in doors { // off a screen a full-screen app fills, so it never takes a click there
+            let covered = door.screen(in: NSScreen.screens).map { isCovered($0, byAnyApp: true) } ?? true
+            if covered { door.orderOut(nil) } else if !door.isVisible { door.orderFrontRegardless() }
         }
-        let hide = FullScreen.covers(windows, frontPID: front.processIdentifier, screen: CGDisplayBounds(display))
+        guard let screen = islandScreen else { return }
+        let hide = isCovered(screen)
         guard hide != hiddenForFullScreen else { return }
         hiddenForFullScreen = hide
         if hide {
@@ -478,30 +527,101 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if hide { watchFullScreen() } // keep an eye out for the way back
     }
 
-    /// Puts the island over the notch of the built-in screen, or at the top of the main screen if none has a notch.
-    @objc private func layout() { place(keepState: false) }
+    /// Whether the app in front fills that screen, or any app (you can work on one screen with a video filling another).
+    private func isCovered(_ screen: NSScreen, byAnyApp: Bool = false) -> Bool {
+        guard let display = screen.displayID, let front = NSWorkspace.shared.frontmostApplication else { return false }
+        let info = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID)
+            as? [[String: Any]] ?? []
+        let windows = info.compactMap { window -> FullScreen.Window? in
+            guard let pid = window[kCGWindowOwnerPID as String] as? Int32,
+                  let owner = window[kCGWindowOwnerName as String] as? String,
+                  let layer = window[kCGWindowLayer as String] as? Int,
+                  let bounds = (window[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) })
+            else { return nil }
+            return FullScreen.Window(pid: pid, owner: owner, layer: layer, bounds: bounds)
+        }
+        var apps: Set = [front.processIdentifier]
+        if byAnyApp { // ordinary windows of ordinary apps: not the Dock's or an overlay's
+            apps.formUnion(windows.filter { $0.layer == 0 }.map(\.pid)
+                .filter { NSRunningApplication(processIdentifier: $0)?.activationPolicy == .regular })
+        }
+        return apps.contains { FullScreen.covers(windows, frontPID: $0, screen: CGDisplayBounds(display)) }
+    }
 
-    /// `keepState`: a tweak from Ajustes while you're in it: keep the island open under the cursor.
-    private func place(keepState: Bool) {
-        guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main else { return }
+    /// The screen you last called the island to; nil until then, or once that screen is gone.
+    private var chosenDisplay: CGDirectDisplayID?
+    private var doors: [ScreenDoor] = []
+
+    /// The screen the island is on. Remembered: NSScreen.main follows the keyboard from screen to screen.
+    private var shownDisplay: CGDirectDisplayID?
+    private var islandScreen: NSScreen? { NSScreen.screens.first { $0.displayID == shownDisplay } }
+
+    /// The one you called it to, or the one with the notch, or the main screen if none has a notch.
+    private var preferredScreen: NSScreen? {
+        NSScreen.screens.first { $0.displayID == chosenDisplay }
+            ?? NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main
+    }
+
+    /// The pointer (or a dragged file) rests at the top centre of another screen: the island goes there.
+    private func call(to door: ScreenDoor) {
+        guard doors.contains(door), !model.heldOpen, !model.draggingOut,
+              let screen = door.screen(in: NSScreen.screens) else { return }
+        guard !isCovered(screen, byAnyApp: true) else { return door.orderOut(nil) }
+        chosenDisplay = door.display
+        hiddenForFullScreen = false
+        place(keepState: false)
+        // The pointer is already there: no "entered" is sure to come for it. A drag opens it by itself.
+        if NSEvent.pressedMouseButtons == 0, model.cursorInIsland() { model.pointerArrived() }
+    }
+
+    /// Puts the island on its screen (`islandScreen`): over the notch, or as a pill at the top.
+    @objc private func layout() {
+        if !NSScreen.screens.contains(where: { $0.displayID == chosenDisplay }) { chosenDisplay = nil }
+        place(keepState: false)
+    }
+
+    /// Where the island goes on a screen, and the gap above it (0 over a notch).
+    private func spot(on screen: NSScreen) -> (island: NSRect, gap: CGFloat) {
         // QA: ISLA_FLOAT draws the floating pill of a screen without a notch, here on one with it.
         let notchRect = QA.env["ISLA_FLOAT"] != nil ? nil
             : NotchGeometry.notchRect(screenFrame: screen.frame, topInset: screen.safeAreaInsets.top,
                                       leftWidth: screen.auxiliaryTopLeftArea?.width,
                                       rightWidth: screen.auxiliaryTopRightArea?.width)
-        gap = notchRect == nil ? NotchGeometry.floatGap : 0
-        let island = notchRect.map { NotchGeometry.adjusted($0, extraHeight: model.notchExtra) }
-            ?? NotchGeometry.fallbackRect(screenFrame: screen.frame)
+        return notchRect.map { (NotchGeometry.adjusted($0, extraHeight: model.notchExtra), 0) }
+            ?? (NotchGeometry.fallbackRect(screenFrame: screen.frame), NotchGeometry.floatGap)
+    }
+
+    /// What calls the island to a screen it isn't on: its notch, or a pill's area clear of the menus.
+    private func doorArea(on screen: NSScreen) -> NSRect {
+        let (area, gap) = spot(on: screen)
+        guard gap > 0 else { return area }
+        let size = NotchGeometry.reach(pill: area.size, menuRoom: menuRoom(for: area, on: screen))
+        return NSRect(x: area.midX - size.width / 2, y: area.maxY - size.height, width: size.width, height: size.height)
+    }
+
+    /// `keepState`: a tweak from Ajustes while you're in it: keep the island open under the cursor.
+    private func place(keepState: Bool) {
+        guard let screen = (keepState ? islandScreen : nil) ?? preferredScreen else { return }
+        shownDisplay = screen.displayID
+        let island: NSRect
+        (island, gap) = spot(on: screen)
+        doors.forEach { $0.orderOut(nil) }
+        doors = NSScreen.screens.filter { $0.displayID != screen.displayID }.compactMap { other in
+            other.displayID.map { ScreenDoor(display: $0, frame: doorArea(on: other)) { [weak self] in self?.call(to: $0) } }
+        }
         notch = island
+        model.menuRoom = menuRoom(for: island, on: screen)
         let size = IslandView.panelSize(for: island.size)
         panel.setFrame(NotchGeometry.panelFrame(around: island, size: size, screenFrame: screen.frame), display: true)
         if keepState, let host = panel.contentView as? FirstClickHostingView<IslandView> {
             host.rootView = IslandView(model: model, notch: island.size, gap: gap)
+            doors.forEach { $0.orderFrontRegardless() }
             return
         }
         model.resetHover()
         panel.contentView = FirstClickHostingView(rootView: IslandView(model: model, notch: island.size, gap: gap))
         if !hiddenForFullScreen { panel.orderFrontRegardless() }
+        model.menuBar.attach() // each screen's menu bar has its own tint
         watchFullScreen() // a resolution change often comes with a game going full screen
     }
 
@@ -526,6 +646,59 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             keys.makeKey()
             keys.orderOut(nil)
         }
+    }
+}
+
+extension NSScreen {
+    var displayID: CGDirectDisplayID? { deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID }
+}
+
+/// The island's place on a screen it isn't on: an all but invisible spot that calls it there when the
+/// pointer, or a dragged file, rests on it. Nothing runs meanwhile.
+final class ScreenDoor: NSPanel {
+    let display: CGDirectDisplayID
+
+    init(display: CGDirectDisplayID, frame: NSRect, onCall: @escaping (ScreenDoor) -> Void) {
+        self.display = display
+        super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        isReleasedWhenClosed = false
+        isOpaque = false
+        backgroundColor = .black.withAlphaComponent(0.005) // the least macOS still sends events to (see IslandView)
+        hasShadow = false
+        level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        let spot = Spot(frame: NSRect(origin: .zero, size: frame.size))
+        spot.onRest = { [weak self] in if let self { onCall(self) } }
+        contentView = spot
+    }
+
+    override var canBecomeKey: Bool { false }
+    func screen(in screens: [NSScreen]) -> NSScreen? { screens.first { $0.displayID == display } }
+
+    private final class Spot: NSView {
+        var onRest: () -> Void = {}
+        private var rest: Task<Void, Never>?
+
+        override init(frame: NSRect) {
+            super.init(frame: frame)
+            addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+            registerForDraggedTypes([.fileURL])
+        }
+        required init?(coder: NSCoder) { nil }
+
+        /// A short rest, so crossing from one screen to another above or below it doesn't call the island.
+        private func wait() {
+            rest?.cancel()
+            rest = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(100))
+                guard !Task.isCancelled else { return }
+                self?.onRest()
+            }
+        }
+        override func mouseEntered(with event: NSEvent) { wait() }
+        override func mouseExited(with event: NSEvent) { rest?.cancel() }
+        override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { wait(); return [] }
+        override func draggingExited(_ sender: (any NSDraggingInfo)?) { rest?.cancel() }
     }
 }
 

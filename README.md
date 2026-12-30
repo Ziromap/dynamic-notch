@@ -65,7 +65,7 @@ A menu bar app (no Dock icon) that blends into the notch and opens with an anima
 
 ## What it does
 
-- **Music:** artwork, controls, progress bar and a visualizer in the artwork's colours (Music and Spotify), synced lyrics (from LRCLIB, off until you turn them on), or the Covers view to flip through the playlist's albums.
+- **Music:** artwork, controls, progress bar and a visualizer in the artwork's colours (Music and Spotify), synced lyrics (from LRCLIB, off until you turn them on), or the Covers view to flip through the playlist's albums. Any other app playing sound gets previous, pause and next.
 - **Live activities beside the notch:** music, stopwatch, timer, next event, shelf, Keep awake, volume and camera or microphone in use; up to 3 at once, as on iOS.
 - **Tabs:** clock, calendar and reminders, stopwatch, timer (with Focus, Pomodoro-style: 25 + 5 or 50 + 10, four rounds), clipboard, file shelf (with AirDrop), batteries (Mac, AirPods and other devices), system, mirror (camera) and quick notes saved to Notes.
 - **System:** CPU and memory with the apps using the most, Keep awake (1 h, 2 h or no limit, with a countdown beside the notch), Claude Code and Codex usage (off until you turn it on; read from their local logs, nothing is sent), batteries and storage, in the order you choose.
@@ -83,7 +83,7 @@ A menu bar app (no Dock icon) that blends into the notch and opens with an anima
 
 The app opens by itself when you log in; you can turn that off from its menu in the menu bar (a square with a shape at the top, like the app icon), where **Quit** is too.
 
-**Requires** macOS 15 or later; on a Mac without a notch, or on an external display, it shows as a pill. The Blur and Glass themes need macOS 26.
+**Requires** macOS 15 or later; on a Mac without a notch, or on an external display, it shows as a pill. With several displays, rest the pointer at the top centre of one and Dynamic Notch moves there. The Blur and Glass themes need macOS 26.
 
 ## Permissions
 
@@ -93,9 +93,9 @@ Each permission is asked for only when you use the feature that needs it:
 |---|---|
 | Automation (Music, Spotify, Finder, Notes) | Artwork and controls; selected files for the shelf; saving notes |
 | System audio recording | Moving the visualizer to the music. Nothing is recorded |
-| Calendars and Reminders | Your next event and today's reminders |
+| Calendars and Reminders | Today's and tomorrow's events, from the calendars you choose (iCloud, Google, Outlook…), and today's reminders |
 | Camera | The Mirror tab. Nothing is recorded |
-| Accessibility | Only if you turn on cutting and pasting files with ⌘X / ⌘V in Finder, or pasting directly from the clipboard search |
+| Accessibility | Only if you turn on cutting and pasting files with ⌘X / ⌘V in Finder, pasting directly from the clipboard search, keeping clear of the app's menus, or the buttons for music apps other than Music and Spotify |
 
 The System tab can free up space by deleting caches that rebuild themselves (browsers, Xcode, npm…). It always shows you what it will delete and asks first.
 

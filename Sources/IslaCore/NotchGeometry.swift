@@ -4,9 +4,12 @@ import CoreGraphics
 public enum NotchGeometry {
     /// Island size on screens without a notch (external monitors, Macs without one): a small pill floating
     /// just under the top edge, like the camera of the newest MacBook Pro. The height includes the gap above it:
-    /// a 20 pt pill centred in the 24 pt menu bar, 2 pt clear above and below, shaped like the iPhone's
-    /// Dynamic Island (126 × 37 pt, about 3.4 : 1).
-    public static let fallbackSize = CGSize(width: 68, height: 22)
+    /// a 26 pt pill, shaped like the iPhone's Dynamic Island (126 × 37 pt, about 3.4 : 1). It hangs a little
+    /// below a 24 pt menu bar: one that fitted inside (20 pt) looked thin.
+    public static let fallbackSize = CGSize(width: 88, height: 28)
+    /// How wide the area that brings the pill down is, about a notch: the pill's own width was hard to hit.
+    /// Wider would cover the menus of the app in front on a small screen.
+    public static let reachWidth: CGFloat = 180
     /// The see-through band above the floating pill.
     public static let floatGap: CGFloat = 2
 
@@ -21,6 +24,19 @@ public enum NotchGeometry {
         return CGRect(x: screenFrame.minX + left, y: screenFrame.maxY - topInset,
                       width: width, height: topInset)
     }
+
+    /// Space between the menus of the app in front and the island (negative: they reach under it, or go on past the
+    /// notch). `menus` are their widths in a row from `start`, both measured from the screen's left edge.
+    public static func menuRoom(start: CGFloat, menus: [CGFloat], island: CGFloat) -> CGFloat {
+        island - (start + menus.reduce(0, +))
+    }
+
+    /// The area that brings the idle pill down: wide, but never over a menu. Without room to its sides it's the
+    /// pill's own width; with menus under it, only the screen's top edge.
+    public static func reach(pill: CGSize, menuRoom: CGFloat) -> CGSize {
+        CGSize(width: menuRoom >= (reachWidth - pill.width) / 2 ? reachWidth : pill.width, height: menuRoom >= 0 ? pill.height : edgeHeight)
+    }
+    public static let edgeHeight: CGFloat = 4
 
     /// The hardware notch can sit a little lower than the menu bar macOS reports (scaled resolutions):
     /// Ajustes lets you add or remove a few points. Grows downwards; the top stays on the screen edge.

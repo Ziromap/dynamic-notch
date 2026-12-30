@@ -34,6 +34,7 @@ enum AppLinks {
 
 struct SettingsWidget: View {
     let model: IslandModel
+    @AppStorage("calendarApp") private var calendarApp = "apple"
     // QA: ISLA_SECTION=appearance… opens Ajustes on that section, for screenshots.
     @State private var section = QA.env["ISLA_SECTION"].flatMap(SettingsSection.init(rawValue:)) ?? .general
 
@@ -89,6 +90,26 @@ struct SettingsWidget: View {
                isOn: Binding { model.volumeNotice } set: { model.volumeNotice = $0 })
         option(tr("Mostrar los segundos en el reloj", "Show seconds on the clock"), isOn: Binding { model.clockSeconds } set: { model.clockSeconds = $0 })
 
+        option(tr("No tapar los menús de la app", "Keep clear of the app’s menus"), isOn: Binding { model.clearMenus } set: { model.clearMenus = $0 })
+        note(model.clearMenus && !PasteKey.allowed
+             ? tr("Falta el permiso: activa Dynamic Notch en Ajustes del Sistema › Privacidad y seguridad › Accesibilidad.",
+                  "Permission needed: turn on Dynamic Notch in System Settings › Privacy & Security › Accessibility.")
+             : tr("Cuando los menús de la app llegan al notch, la música o el temporizador se esconden y queda solo el notch. macOS te pedirá permiso de Accesibilidad para Dynamic Notch.",
+                  "When the app’s menus reach the notch, the music or timer beside it hides and only the notch stays. macOS will ask for Accessibility permission for Dynamic Notch."))
+
+        SectionDivider()
+        header(tr("Calendarios", "Calendars"))
+        HStack(spacing: 6) {
+            pickerChoice("Apple", on: calendarApp == "apple") { calendarApp = "apple" }
+            pickerChoice("Google", on: calendarApp == "google") { calendarApp = "google" }
+            pickerChoice("Outlook", on: calendarApp == "outlook") { calendarApp = "outlook" }
+        }
+        note(tr("Dónde se abre un evento al hacer clic en él.", "Where an event opens when you click it."))
+        pill(tr("Añadir Google Calendar u Outlook…", "Add Google Calendar or Outlook…"), disabled: false) { CalendarMonitor.openAccounts() }
+        note((model.calendar.accounts.isEmpty ? "" : tr("Cuentas en este Mac: ", "Accounts on this Mac: ") + model.calendar.accounts.formatted() + ". ")
+             + tr("Añade tu cuenta (Google, o Microsoft Exchange para Outlook) y deja encendido Calendarios: sus eventos aparecen aquí solos. Elige qué calendarios ver en la pestaña Calendario.",
+                  "Add your account (Google, or Microsoft Exchange for Outlook) and leave Calendars on: its events show up here by themselves. Choose which calendars to see in the Calendar tab."))
+
         SectionDivider()
         header(tr("Portapapeles", "Clipboard"))
         option(tr("Mostrar el portapapeles al copiar o cortar", "Show the clipboard when you copy or cut"),
@@ -133,6 +154,9 @@ struct SettingsWidget: View {
             model.globalShortcuts = true
             model.finderCut = false
             model.pasteDirectly = false
+            model.clearMenus = false
+            calendarApp = "apple"
+            model.calendar.showAll()
             model.rememberClipboard = false
             model.clockSeconds = false
             model.coverFlow = false
@@ -155,7 +179,7 @@ struct SettingsWidget: View {
         model.tabOrder == IslandTab.rowTabs && model.systemOrder == SystemSection.allCases && model.hiddenTabs == IslandModel.defaultHidden
             && model.rightTabs == IslandModel.defaultRightTabs
             && model.heights == .standard && model.hoverTabs && model.openOnClick && model.haptics && model.showClipboardOnCopy && model.globalShortcuts
-            && !model.finderCut && !model.pasteDirectly && !model.rememberClipboard && !model.clockSeconds && !model.coverFlow && model.theme == .classic && model.shelfBadge && model.volumeNotice && !model.lyrics && !model.agentUsage && !model.realVisualizer
+            && !model.finderCut && !model.pasteDirectly && !model.clearMenus && calendarApp == "apple" && model.calendar.hidden.isEmpty && !model.rememberClipboard && !model.clockSeconds && !model.coverFlow && model.theme == .classic && model.shelfBadge && model.volumeNotice && !model.lyrics && !model.agentUsage && !model.realVisualizer
     }
 
     @ViewBuilder private var appearance: some View {
@@ -218,7 +242,7 @@ struct SettingsWidget: View {
         permission("calendar", tr("Calendarios y Recordatorios", "Calendars and Reminders"),
                    tr("Tu próximo evento y los recordatorios de hoy", "Your next event and today’s reminders"))
         permission("camera.fill", tr("Cámara", "Camera"), tr("La pestaña Espejo; no graba nada", "The Mirror tab; nothing is recorded"))
-        permission("keyboard", tr("Accesibilidad", "Accessibility"), tr("Solo para cortar archivos con ⌘X", "Only to cut files with ⌘X"))
+        permission("keyboard", tr("Accesibilidad", "Accessibility"), tr("Solo si la activas: cortar con ⌘X, pegar directo, no tapar los menús y los botones de otras apps de música", "Only if you turn it on: cutting with ⌘X, pasting directly, keeping clear of menus and the buttons for other music apps"))
         HStack(spacing: 8) {
             link(tr("Política de privacidad", "Privacy Policy"), AppLinks.privacy)
             link(tr("Permisos de macOS", "macOS Permissions"), AppLinks.systemPrivacy)

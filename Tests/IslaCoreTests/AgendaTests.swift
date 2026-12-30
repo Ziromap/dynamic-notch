@@ -60,3 +60,30 @@ private let utc: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZo
     let later = AgendaEvent(id: "c", title: "C", start: now.addingTimeInterval(600), end: now.addingTimeInterval(3600))
     #expect(Agenda.startingSoon([later, b, a], now: now).map(\.id).sorted() == ["a", "b"])
 }
+
+@Test func googleOpensOnTheDay() {
+    var utc = Calendar(identifier: .buddhist); utc.timeZone = TimeZone(identifier: "UTC")!
+    #expect(Agenda.googleDay(of: Date(timeIntervalSince1970: 1_798_588_800), calendar: utc).absoluteString
+            == "https://calendar.google.com/calendar/r/day/2026/12/30")
+}
+
+@Test func splitsTheAgendaByDay() {
+    let events = [event("manana", in: 20 * 60), event("festivo", in: 11 * 60, for: 1440, allDay: true), event("hoy", in: 60),
+                  event("en curso", in: -20 * 60, for: 30 * 60), event("pasado", in: -60)]
+    let days = Agenda.byDay(events, now: now, calendar: utc)
+    #expect(days.map { $0.events.map(\.id) } == [["en curso", "hoy"], ["festivo", "manana"]])
+    #expect(days.first?.day == utc.startOfDay(for: now))
+    #expect(Agenda.byDay([], now: now, calendar: utc).isEmpty)
+    // A conference today and tomorrow is in both; one that starts the day after, in neither.
+    let long = [event("congreso", in: -300, for: 2 * 1440, allDay: true),
+                AgendaEvent(id: "pasado mañana", title: "", start: utc.startOfDay(for: now).addingTimeInterval(2 * 86400), end: now.addingTimeInterval(3 * 86400), isAllDay: true)]
+    #expect(Agenda.byDay(long, now: now, calendar: utc).map { $0.events.map(\.id) } == [["congreso"], ["congreso"]])
+}
+
+@Test func aFullDayStillShowsTheMeeting() {
+    let birthdays = (1...7).map { event("dia\($0)", in: -300, for: 1440, allDay: true) }
+    let shown = Agenda.fitting(birthdays + [event("reunion", in: 2)], limit: 6)
+    #expect(shown.count == 6 && shown.last?.id == "reunion")
+    #expect(Agenda.fitting(birthdays, limit: 6).count == 6)
+    #expect(Agenda.fitting((1...9).map { event("\($0)", in: Double($0)) }, limit: 6).map(\.id) == ["1", "2", "3", "4", "5", "6"])
+}

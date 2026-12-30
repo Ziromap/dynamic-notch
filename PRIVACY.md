@@ -2,7 +2,7 @@
 
 # Dynamic Notch Privacy Policy
 
-**Effective:** December 18, 2026 · **Last updated:** December 22, 2026 · [Versión en español](#politica-de-privacidad)
+**Effective:** December 18, 2026 · **Last updated:** December 30, 2026 · [Versión en español](#politica-de-privacidad)
 
 This policy explains what information Dynamic Notch uses, why, where it is stored and what you can do about it. It is written to be understood on first read; if anything is unclear, contact us (section 14).
 
@@ -49,8 +49,10 @@ Everything is processed on your Mac, while the app is running.
 |---|---|---|
 | Music | Title, artist, album and state of what's playing in Music or Spotify, which those apps announce to the system; with the Automation permission, also the artwork, position and controls, and, in the Covers view, the album, artist and artwork of the other tracks in the playlist that's playing | Nothing: kept in memory while the app runs. Spotify artwork is downloaded from Spotify's own servers, without caching it |
 | Visualizer follows the actual sound (off by default) | The level of the sound playing on your Mac, to move the bars (System Audio Recording permission). No audio is recorded or saved | Nothing |
-| Calendar and reminders | Your upcoming events (with their location, link and notes, to find the meeting link) and today's and overdue reminders (Calendars and Reminders permission). It only changes a reminder when you mark it done | Nothing |
+| Calendar and reminders | Your upcoming events (with their location, link and notes, to find the meeting link) and today's and overdue reminders (Calendars and Reminders permission). It only changes a reminder when you mark it done. Clicking an event can open Google Calendar in your browser, or Outlook (its app, or in your browser), if you choose so in Settings; the Google link carries only the day | Which calendars you turned off in the filter |
 | Clipboard | The last 100 things you copy, to show them to you and search them. Copies that password managers mark as secret are skipped | In memory only: erased when you quit the app. What you pin is saved, unencrypted, in the app's folder in Application Support until you unpin or remove it; so is the whole history if you turn on **Remember the history after quitting** (off by default). Nothing is recorded while the Clipboard tab is hidden |
+| Other music apps | The name and icon of the app playing sound, only while the Music tab is open. With the Accessibility permission, its buttons press the Mac's media keys for you | Nothing |
+| Keep clear of the app's menus (off by default) | With the Accessibility permission, the position and width of the menus of the app in front, never their text | Nothing |
 | Paste directly (off by default) | With the Accessibility permission, the app presses ⌘V for you when you choose a copy. It reads no keys for this | Nothing |
 | Shelf | The location of the files you keep on it, and the Finder selection when you use ⌃⌥S or ⌃⌥A (Automation permission). Files are not copied. They're only sent with AirDrop when you ask. When you convert a file, the original is untouched and the copy goes to the app's folder in Application Support (`Dynamic Notch/Conversions`); removing it from the Shelf moves it to the Trash | The list of locations, in the app's preferences, and converted copies until you remove them |
 | Tools | What you calculate, the dates you type, the colors you pick with the eyedropper, your palettes, and the text and logo of a QR code | Calculations, dates and the QR text, only in memory while the app is open (a Wi‑Fi password is never saved). Colors (their HEX), palettes, world clocks and QR style, in the app's preferences until you delete them. The QR logo you choose, as a small copy in the app's folder in Application Support until you remove it. The eyedropper is the system's: it doesn't record or save the screen |
@@ -166,7 +168,7 @@ For privacy questions, requests or complaints, open an issue on [GitHub Issues](
 
 # Política de privacidad de Dynamic Notch
 
-**Vigente desde:** 18 de diciembre de 2026 · **Última actualización:** 22 de diciembre de 2026 · [English above](#privacy-policy)
+**Vigente desde:** 18 de diciembre de 2026 · **Última actualización:** 30 de diciembre de 2026 · [English above](#privacy-policy)
 
 Esta política explica qué información usa Dynamic Notch, para qué, dónde se guarda y qué puedes hacer con ella. Está escrita para que se entienda a la primera; si algo no queda claro, escríbenos (sección 14).
 
@@ -213,8 +215,10 @@ Todo se procesa en tu Mac, mientras la app está abierta.
 |---|---|---|
 | Música | Título, artista, álbum y estado de lo que suena en Música o Spotify, que estas apps anuncian al sistema; con el permiso de Automatización, también la portada, la posición y los controles, y, en la vista Carátulas, el álbum, el artista y la portada de las demás canciones de la lista que suena | Nada: se guarda en memoria mientras la app está abierta. La portada de Spotify se descarga de los servidores de Spotify, sin guardarla en caché |
 | Visualizador con el sonido real (desactivado por defecto) | El nivel del sonido que suena en tu Mac, para mover las barras (permiso de Grabación de audio del sistema). No graba ni guarda audio | Nada |
-| Calendario y recordatorios | Tus próximos eventos (con su ubicación, enlace y notas, para encontrar el enlace de la reunión) y los recordatorios de hoy y vencidos (permiso de Calendarios y Recordatorios). Solo cambia un recordatorio cuando tú lo marcas como hecho | Nada |
+| Calendario y recordatorios | Tus próximos eventos (con su ubicación, enlace y notas, para encontrar el enlace de la reunión) y los recordatorios de hoy y vencidos (permiso de Calendarios y Recordatorios). Solo cambia un recordatorio cuando tú lo marcas como hecho. Al hacer clic en un evento puede abrir Google Calendar en tu navegador, u Outlook (su app o en tu navegador), si lo eliges en Ajustes; el enlace de Google solo lleva el día | Qué calendarios apagaste en el filtro |
 | Portapapeles | Las últimas 100 cosas que copias, para mostrártelas y que puedas buscarlas. Se omite lo que los gestores de contraseñas marcan como secreto | Solo en memoria: se borran al salir de la app. Lo que fijas se guarda, sin cifrar, en la carpeta de la app en Application Support hasta que lo dejes de fijar o lo quites; también todo el historial si activas **Recordar el historial al salir de la app** (desactivado por defecto). No se registra nada mientras la pestaña Portapapeles está oculta |
+| Otras apps de música | El nombre y el icono de la app que suena, solo mientras la pestaña Música está abierta. Con el permiso de Accesibilidad, sus botones pulsan por ti las teclas multimedia del Mac | Nada |
+| No tapar los menús de la app (desactivado por defecto) | Con el permiso de Accesibilidad, la posición y el ancho de los menús de la app que usas, nunca su texto | Nada |
 | Pegar directamente (desactivado por defecto) | Con el permiso de Accesibilidad, la app pulsa ⌘V por ti cuando eliges una copia. Para esto no lee ninguna tecla | Nada |
 | Estante | La ubicación de los archivos que guardas en él, y lo seleccionado en Finder cuando usas ⌃⌥S o ⌃⌥A (permiso de Automatización). No copia los archivos. Solo los envía por AirDrop cuando tú lo pides. Al convertir un archivo, el original no se toca y la copia va a la carpeta de la app en Application Support (`Dynamic Notch/Conversions`); al quitarla del Estante va a la Papelera | La lista de ubicaciones, en las preferencias de la app, y las copias convertidas hasta que las quitas |
 | Herramientas | Lo que calculas, las fechas que escribes, los colores que tomas con el cuentagotas, tus paletas, y el texto y el logo de un código QR | Las operaciones, las fechas y el texto del QR, solo en memoria mientras la app está abierta (la contraseña de una Wi‑Fi nunca se guarda). Los colores (su HEX), las paletas, los relojes del mundo y el estilo del QR, en las preferencias de la app hasta que los borras. El logo del QR que eliges, como una copia pequeña en la carpeta de la app en Application Support hasta que lo quitas. El cuentagotas es el del sistema: no graba ni guarda la pantalla |

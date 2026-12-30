@@ -2,6 +2,17 @@
 
 English first; [en español más abajo](#espanol).
 
+## 0.23
+
+- **Several displays:** rest the pointer (or a file you're dragging) at the top centre of another display, like an iPad with Sidecar, and Dynamic Notch moves there. Do the same at the notch to bring it back. Before, it stayed on the notch while the Mac's own display was on.
+- **Displays without a notch:** the pill is bigger (88 × 26 pt) and the area that brings it down is almost three times as wide.
+- **Music from any app:** when a browser, TIDAL, Podcasts or any other app plays sound, the Music tab shows its name with previous, pause and next (needs the Accessibility permission). macOS doesn't share the title or cover of those apps.
+- **Spotify and Music buttons:** if macOS denied the permission, the Music tab now says so with a link to fix it. If you've allowed Accessibility, the buttons work anyway.
+- **Keep clear of the app's menus** (Settings › General, off by default): when the menus of the app in front reach the notch, the music or timer beside it hides. On displays without a notch, the area that brings the pill down leaves the menus free.
+- **Google Calendar and Outlook:** a button to add your account in System Settings, so its events show up in the Calendar tab, and a choice of where a clicked event opens: Apple Calendar, Google Calendar or Outlook.
+- **Choose your calendars:** a filter in the Calendar tab, by account. The ones you turn off aren't listed or announced. Events are split into Today and Tomorrow, each with its calendar's name and color.
+- **Currencies by name and sign:** "500 córdobas to dollars", "C$500 to euros", "$10 + $5". Mistype one ("NIIO") and it suggests the right one; with a word several countries share ("pesos") it asks which.
+
 ## 0.22
 
 - **Focus (Pomodoro) in the Timer tab:** 25 min + 5 of break, or 50 + 10, for four rounds with a long break at the end. The countdown stays beside the notch, orange while you work and green on a break. Breaks start by themselves; the next round waits until you press Start. Pause, skip the break or end it whenever you want, and see how many rounds you've done today.
@@ -112,6 +123,17 @@ English first; [en español más abajo](#espanol).
 <a id="espanol"></a>
 
 ## Español
+
+## 0.23
+
+- **Varias pantallas:** deja el puntero (o un archivo que arrastres) arriba al centro de otra pantalla, como un iPad con Sidecar, y Dynamic Notch pasa ahí. Haz lo mismo en el notch para traerlo de vuelta. Antes se quedaba en el notch mientras la pantalla de la Mac estuviera encendida.
+- **Pantallas sin notch:** la píldora es más grande (88 × 26 pt) y la zona que la hace bajar es casi el triple de ancha.
+- **Música de cualquier app:** cuando suena un navegador, TIDAL, Podcasts u otra app, la pestaña Música muestra su nombre con anterior, pausa y siguiente (necesita el permiso de Accesibilidad). macOS no comparte el título ni la portada de esas apps.
+- **Botones de Spotify y Música:** si macOS negó el permiso, la pestaña Música lo dice y te lleva a arreglarlo. Si diste el de Accesibilidad, los botones funcionan igual.
+- **No tapar los menús de la app** (Ajustes › General, apagado al inicio): cuando los menús de la app llegan al notch, la música o el temporizador se esconden. En pantallas sin notch, la zona que hace bajar la píldora deja libres los menús.
+- **Google Calendar y Outlook:** un botón para añadir tu cuenta en Ajustes del Sistema, con lo que sus eventos aparecen en la pestaña Calendario, y puedes elegir dónde se abre un evento: Calendario de Apple, Google Calendar u Outlook.
+- **Elige tus calendarios:** un filtro en la pestaña Calendario, por cuenta. Los que apagas no se listan ni avisan. Los eventos se separan en Hoy y Mañana, cada uno con el nombre y el color de su calendario.
+- **Divisas por nombre y símbolo:** «500 córdobas a dólares», «C$500 a euros», «$10 + $5». Si escribes mal una («NIIO»), sugiere la correcta; si el nombre lo comparten varios países («pesos»), pregunta cuál.
 
 ## 0.22
 

@@ -55,6 +55,7 @@ final class CameraMirror {
     }
 
     func requestAccess() {
+        guard !Self.demoOnly else { return }
         access = Self.currentAccess
         guard access == .unknown,
               Bundle.main.object(forInfoDictionaryKey: "NSCameraUsageDescription") != nil else { return }
@@ -65,7 +66,16 @@ final class CameraMirror {
         }
     }
 
+    /// Promo video, with or without its pictures: the camera never starts.
+    private static let demoOnly = QA.env["ISLA_MIRROR"] != nil || QA.env["ISLA_PROMO"] != nil
+    /// Promo video: these pictures (ISLA_MIRROR=folder, 24 a second) instead of the camera, which stays off.
+    static let demoFrames: [NSImage] = QA.env["ISLA_MIRROR"].map { folder in
+        ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted()
+            .compactMap { NSImage(contentsOfFile: folder + "/" + $0) }
+    } ?? []
+
     private func start() {
+        guard !Self.demoOnly else { return }
         access = Self.currentAccess
         guard wanted, access == .granted else { return }
         capture.queue.async { [capture, weak self] in
@@ -99,6 +109,15 @@ struct MirrorWidget: View {
 
     var body: some View {
         Group {
+            if !CameraMirror.demoFrames.isEmpty {
+                TimelineView(.periodic(from: .now, by: 1 / 24)) { context in
+                    let frames = CameraMirror.demoFrames
+                    Image(nsImage: frames[Int(context.date.timeIntervalSinceReferenceDate * 24) % frames.count])
+                        .resizable().scaledToFill()
+                }
+                .frame(height: 200)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            } else {
             switch mirror.access {
             case .granted where model.mirrorChosen:
                 CameraPreview(layer: mirror.previewLayer)
@@ -115,6 +134,7 @@ struct MirrorWidget: View {
                         action: (tr("Abrir Ajustes", "Open Settings"), { CameraMirror.openPrivacySettings() }))
             case .noCamera:
                 message("video.slash", tr("No hay ninguna cámara disponible", "No camera available"), action: nil)
+            }
             }
         }
         .frame(height: 200)

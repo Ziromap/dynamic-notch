@@ -71,8 +71,23 @@ struct IslandView: View {
         return size
     }
 
-    /// The floating pill is lower than a notch (20 pt, not 32): its live activity is drawn at 80 %.
-    private var compactScale: CGFloat { gap > 0 ? 0.8 : 1 }
+    /// The floating pill is lower than a notch (26 pt, not 32): its live activity is drawn at 90 %.
+    private var compactScale: CGFloat { gap > 0 ? Self.pillScale : 1 }
+    private static let pillScale: CGFloat = 0.9
+
+    /// The sensitive area's least width: wide around a pill with nothing on it (tucked away, it's hard to hit).
+    /// With an activity it's in view and wide already, and a second one's circle sits right beside it.
+    private var reach: CGFloat? { gap > 0 && !model.hasActivity ? NotchGeometry.reach(pill: notch, menuRoom: model.menuRoom).width : nil }
+    /// Tucked away over the app's menus: only the screen's top edge calls it, so they can be clicked.
+    private var edgeOnly: Bool { tucked && model.menuRoom < 0 }
+    private var reachMargin: CGFloat { max(0, ((reach ?? 0) - size.width) / 2) }
+
+    /// The closed pill's sensitive area as the app checks it, grown under the pointer (see `size`).
+    static func pillArea(_ model: IslandModel, pill: CGSize) -> CGSize {
+        let activity = pill.width + CompactActivity.sideWidth(model) * 2 * pillScale + 14
+        let idle = max(pill.width + 14, NotchGeometry.reach(pill: pill, menuRoom: model.menuRoom).width)
+        return CGSize(width: model.hasActivity ? activity : idle, height: pill.height + 5)
+    }
 
     /// No notch and nothing going on: the pill tucks up out of sight, so no fake notch sits in the menu bar.
     /// Its place still answers the pointer (`contentShape` below): coming close, it drops down.
@@ -188,14 +203,16 @@ struct IslandView: View {
         // island to finish shrinking before it goes up, so closing still reads as a shrink, not a dissolve.
         .animation(tuckMotion) { $0.offset(y: tucked && !reduceMotion ? -(size.height + 2) : 0).opacity(tucked ? 0 : 1) }
         // Floating pill: the see-through band above it counts too (the pointer rests on the screen's top edge),
-        // with an all but invisible fill so macOS sends its events here and not to the menu bar. Tucked, the
-        // pill's whole place gets it: an invisible area that brings it back.
+        // with an all but invisible fill so macOS sends its events here and not to the menu bar. Closed, the
+        // pill's whole place and, idle, some way to each side get it: an area that brings it down, and stays the
+        // same once it's down (shrinking under the pointer, it would send the pill back up).
+        .frame(minWidth: reach, alignment: .top)
         .background(alignment: .top) {
             // 0.005 rounds to 1/255: the least macOS still counts as "something here", too faint to see
             // even over a light menu bar (0.02 showed as a faint shadow).
-            if gap > 0 { Rectangle().fill(.black.opacity(0.005)).frame(height: tucked ? size.height : gap + 1) }
+            if gap > 0 { Rectangle().fill(.black.opacity(0.005)).frame(height: model.expanded ? gap + 1 : edgeOnly ? NotchGeometry.edgeHeight : size.height) }
         }
-        .contentShape(gap > 0 ? AnyShape(Rectangle()) : AnyShape(shape))
+        .contentShape(gap > 0 ? AnyShape(TopStrip(height: edgeOnly ? NotchGeometry.edgeHeight : nil)) : AnyShape(shape))
         .onHover { model.hover($0) }
         // Only while closed: open, every click belongs to what's inside.
         .gesture(TapGesture().onEnded { model.click() }, including: model.expanded ? .subviews : .all)
@@ -219,7 +236,7 @@ struct IslandView: View {
             }
             .fixedSize()
             .padding(.top, gap)
-            .offset(x: CGFloat(extras.count) * (notch.height - gap + Self.bubbleGap))
+            .offset(x: CGFloat(extras.count) * (notch.height - gap + Self.bubbleGap) - reachMargin)
             .animation(animation, value: extras)
         }
         // The way in when macOS hides Isla's menu bar icon behind the notch (it does when the bar is full).
@@ -238,6 +255,12 @@ struct IslandView: View {
         .animation(reduceMotion ? IslandMotion.reduced : model.openOnClick ? IslandMotion.expand : IslandMotion.peek, value: model.peeking)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
+}
+
+/// The top of a rectangle, or all of it with nil.
+private struct TopStrip: Shape {
+    var height: CGFloat?
+    func path(in rect: CGRect) -> Path { Path(CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: height ?? rect.height)) }
 }
 
 // MARK: - Content materializing from blur, like the Dynamic Island

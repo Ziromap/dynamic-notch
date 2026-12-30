@@ -55,7 +55,8 @@ final class ToolsModel {
     @ObservationIgnored var pickEnded: (() -> Void)?
 
     private var calculator: Calculator {
-        Calculator(remBase: remBase, angle: degrees ? .degrees : .radians, answer: answer, rates: rates)
+        Calculator(remBase: remBase, angle: degrees ? .degrees : .radians, answer: answer, rates: rates,
+                   local: Locale.current.currency?.identifier)
     }
 
     /// The live result as you type; nil while the expression is empty or incomplete.
@@ -164,15 +165,17 @@ final class ToolsModel {
     /// Typed a currency, but there are no rates to use (offline).
     var missingRates: Bool { rates.isEmpty && !fetchingRates && mentionsCurrency() }
 
-    /// Whether the expression names a currency ("usd", "EUR", "€").
-    func mentionsCurrency() -> Bool {
-        let codes = Set(Locale.Currency.isoCurrencies.map(\.identifier))
-        let units = Calculator() // without rates: "cup" is a cup, not a reason to go online
-        if expression.contains(where: { "€£¥".contains($0) }) { return true }
-        let words: [String] = expression.split { !$0.isLetter }.map(String.init)
-        return words.contains { word in
-            word.count == 3 && codes.contains(word.uppercased()) && units.unit(named: word) == nil
-        }
+    /// Whether the expression names a currency ("usd", "€", "C$", "córdobas").
+    func mentionsCurrency() -> Bool { calculator.mentionsCurrency(in: expression) }
+
+    /// No result because of a word: the currencies it may have meant ("NIIO" → NIO).
+    var suggestions: [Calculator.Suggestion] { result == nil ? calculator.suggestions(for: expression) : [] }
+
+    /// The word that can't be read, once it no longer looks half typed.
+    var unknownWord: String? {
+        guard result == nil, let word = calculator.unknownWord(in: expression), word.count > 2,
+              !calculator.isStillTyping(word, in: expression) else { return nil }
+        return word
     }
 
     private func fetchRatesIfNeeded() {
@@ -326,11 +329,13 @@ final class ToolsModel {
         }
         if mode == .colors {
             if result { palettes.demo(); showsPalette = true }
+            colors = ColorHistory(colors: []) // in memory only: not the ones you picked
             for hex in ["#1C1C1E", "#FF375F", "#FFD60A", "#30D158", "#64D2FF", "#BF5AF2", "#0A84FF"] {
                 add(ColorCode(hex: hex)!, save: false)
             }
         } else {
             if ProcessInfo.processInfo.environment["ISLA_TOOLS"] == "number" { expression = "10"; return } // saved rates only
+            if let text = QA.env["ISLA_EXPRESSION"] { expression = text; return }
             guard result else { return } // the examples
             for sample in ["1440px to rem", "0xFF & 0x3C", "200 + 15%"] {
                 expression = sample
@@ -468,11 +473,13 @@ private struct CalculatorPane: View {
 
     @ViewBuilder private var results: some View {
         let result = tools.result
+        let suggestions = tools.suggestions
         Button { if let result { tools.copy(tools.text(of: result)) } } label: {
             Text(result.map { "= " + tools.text(of: $0) }
                  ?? (tools.fetchingRates ? tr("Buscando tasas de cambio…", "Getting exchange rates…")
                      : tools.missingRates ? tr("Sin tasas de cambio: revisa tu conexión", "No exchange rates: check your connection")
-                     : " "))
+                     : !suggestions.isEmpty ? tr("¿Qué moneda quisiste decir?", "Which currency did you mean?")
+                     : tools.unknownWord.map { tr("No reconozco «\($0)»", "“\($0)” isn’t a unit or currency I know") } ?? " "))
                 .font(.system(size: result == nil ? 13 : 24, weight: .semibold, design: .rounded))
                 .foregroundStyle(.white.opacity(result == nil ? 0.5 : 1))
                 .lineLimit(1).minimumScaleFactor(0.5)
@@ -480,6 +487,22 @@ private struct CalculatorPane: View {
         }
         .buttonStyle(.plain)
         .help(tr("Copiar el resultado", "Copy the result"))
+        if !suggestions.isEmpty {
+            HStack(spacing: 6) {
+                ForEach(suggestions, id: \.code) { suggestion in
+                    let name = Locale.current.localizedString(forCurrencyCode: suggestion.code) ?? suggestion.code
+                    Button { tools.expression = suggestion.expression } label: {
+                        Text(suggestions.count > 2 ? suggestion.code : "\(suggestion.code) · \(name)")
+                            .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
+                            .lineLimit(1).padding(.horizontal, 10).frame(height: 24)
+                            .background(.white.opacity(0.12), in: Capsule())
+                    }
+                    .buttonStyle(PressScale())
+                    .help(name)
+                    .accessibilityLabel(tr("Usar \(name)", "Use \(name)"))
+                }
+            }
+        }
         if let result, let code = result.unit, tools.rates[code] != nil {
             HStack(spacing: 9) {
                 Text(tools.ratesDate.map { tr("Tasa del \($0.formatted(date: .abbreviated, time: .omitted)) ·",
@@ -566,7 +589,7 @@ private struct Examples: View {
             (tr("Código y CSS", "Code & CSS"), ["0xFF & 0x3C", "1 << 8", "24px \(to) rem", "12pt \(to) px"]),
             (tr("Unidades", "Units"), [tr("70 kilos a libras", "70 kg to lb"), tr("1,80 m a pies", "6 ft to cm"),
                                        "25 °C \(to) F", "500 kcal \(to) kJ"]),
-            (tr("Divisas", "Currency"), ["100 USD \(to) EUR", "50 € \(to) MXN"]),
+            (tr("Divisas", "Currency"), [tr("C$500 a dólares", "$100 to euros"), "100 USD \(to) EUR", "50 € \(to) MXN"]),
         ]
     }
 

@@ -100,14 +100,16 @@ final class Storage {
         isDemo = true
         items = [
             CleanupItem(id: "xcode_derived", name: "Compilaciones de Xcode (DerivedData)", bytes: 3_400_000_000, detail: "", appOpen: false),
-            CleanupItem(id: "brave", name: "Caché de Brave", bytes: 820_000_000, detail: "", appOpen: true),
+            CleanupItem(id: "browser", name: "Caché del navegador", bytes: 820_000_000, detail: "", appOpen: true),
             CleanupItem(id: "npm", name: "Caché de npm / npx", bytes: 410_000_000, detail: "", appOpen: false),
         ]
         scannedAt = Date()
-        readDisk()
+        free = 212_000_000_000 // made up too: captures never show this Mac's disk
+        total = 494_000_000_000
     }
 
     private func readDisk() {
+        guard !isDemo else { return }
         let values = try? URL(fileURLWithPath: "/").resourceValues(forKeys: [
             .volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey])
         free = values?.volumeAvailableCapacityForImportantUsage
@@ -287,7 +289,7 @@ private struct CleanupRow: View {
 /// The cleanup script writes names in Spanish; English comes from each item's id.
 extension CleanupItem {
     private static let english = [
-        "brave": "Brave cache", "npm": "npm / npx cache", "nodegyp": "node-gyp cache",
+        "brave": "Brave cache", "browser": "Browser cache", "npm": "npm / npx cache", "nodegyp": "node-gyp cache",
         "xcode_derived": "Xcode builds (DerivedData)", "xcode_devicesupport": "Xcode support for old iPhones (90+ days)",
         "simuladores": "Unavailable iOS simulators", "figma": "Figma cache and old profiles",
         "steam": "Steam store cache (games untouched)", "otras_apps": "Other apps' caches (Framer, Drive, AirDroid…)",

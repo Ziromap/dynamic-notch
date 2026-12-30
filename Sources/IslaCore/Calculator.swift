@@ -20,21 +20,23 @@ public struct Calculator {
     public var answer: Double
     /// Exchange rates: units of each currency (ISO code) per 1 US dollar. Empty: no currencies.
     public var rates: [String: Double]
+    /// Your region's currency: what "$" or "pesos" means where you live.
+    public var local: String?
 
-    public init(remBase: Double = 16, angle: Angle = .degrees, answer: Double = 0, rates: [String: Double] = [:]) {
+    public init(remBase: Double = 16, angle: Angle = .degrees, answer: Double = 0, rates: [String: Double] = [:], local: String? = nil) {
         self.remBase = remBase
         self.angle = angle
         self.answer = answer
         self.rates = rates
+        self.local = local
     }
 
-    /// Currency signs typed instead of a code.
-    static let currencySigns: [String: String] = ["€": "EUR", "£": "GBP", "¥": "JPY"]
-
-    /// The ISO code if `name` is a currency in `rates` ("usd", "EUR", "€"), else nil.
+    /// The ISO code if `name` is a currency in `rates` ("usd", "€", "C$", "córdobas", "dólares canadienses"), else nil.
     public func currency(named name: String) -> String? {
-        let code = Self.currencySigns[name] ?? name.uppercased()
-        return code.count == 3 && rates[code] != nil ? code : nil
+        guard !rates.isEmpty else { return nil }
+        let code = name.count == 3 && rates[name.uppercased()] != nil ? name.uppercased()
+            : Currencies.code(forSign: name, local: local) ?? Currencies.code(named: name, local: local)
+        return code.flatMap { rates[$0] != nil ? $0 : nil }
     }
 
     public func evaluate(_ text: String) throws(Failure) -> Result {
@@ -64,6 +66,8 @@ public struct Calculator {
         }
     }
 
+    var unitNames: Dictionary<String, Dimension>.Keys { units.keys }
+
     private let units: [String: Dimension] = {
         let px = UnitLength(symbol: "px", converter: UnitConverterLinear(coefficient: 0.0254 / 96))
         let pt = UnitLength(symbol: "pt", converter: UnitConverterLinear(coefficient: 0.0254 / 72))
@@ -78,6 +82,9 @@ public struct Calculator {
             "milla": UnitLength.miles, "millas": UnitLength.miles, "mile": UnitLength.miles, "miles": UnitLength.miles,
             "pie": UnitLength.feet, "pies": UnitLength.feet, "foot": UnitLength.feet, "feet": UnitLength.feet,
             "pulgada": UnitLength.inches, "pulgadas": UnitLength.inches, "inches": UnitLength.inches,
+            "kilometer": UnitLength.kilometers, "kilometers": UnitLength.kilometers, "centimeter": UnitLength.centimeters,
+            "centimeters": UnitLength.centimeters, "millimeters": UnitLength.millimeters, "yard": UnitLength.yards, "yards": UnitLength.yards,
+            "hrs": UnitDuration.hours, "mins": UnitDuration.minutes, "cups": UnitVolume.cups,
             "yarda": UnitLength.yards, "yardas": UnitLength.yards,
             "kilo": UnitMass.kilograms, "kilos": UnitMass.kilograms, "kilogramo": UnitMass.kilograms,
             "kilogramos": UnitMass.kilograms, "kilograms": UnitMass.kilograms, "gramo": UnitMass.grams,
@@ -142,7 +149,15 @@ public struct Calculator {
     // MARK: Tokens
 
     /// "1,000" and "1,000,000" group thousands; any other comma is decimal ("2,5", "1,80").
+    /// With both, the last one is the decimal: "1,500.75", "1.500,75".
     static func commas(_ number: String) -> String {
+        if let comma = number.lastIndex(of: ","), let dot = number.lastIndex(of: ".") {
+            let (group, decimal) = comma < dot ? (",", dot) : (".", comma)
+            let groups = number[..<decimal].components(separatedBy: group)
+            if groups.count > 1, groups.dropFirst().allSatisfy({ $0.count == 3 && $0.allSatisfy(\.isNumber) }) {
+                return groups.joined() + "." + number[number.index(after: decimal)...]
+            }
+        }
         let groups = number.split(separator: ",", omittingEmptySubsequences: false)
         guard groups.count > 1 else { return number }
         let thousands = groups.dropFirst().allSatisfy { $0.count == 3 && $0.allSatisfy(\.isNumber) }
@@ -179,9 +194,13 @@ public struct Calculator {
                 }
                 tokens.append(Self.commas(String(chars[i..<j]).replacingOccurrences(of: "_", with: "")))
                 i = j
-            } else if ch.isLetter || ch == "°" || ch == "π" || Self.currencySigns[String(ch)] != nil {
+            } else if ch.isLetter || ch == "°" || ch == "π" || ch == "$" || Currencies.signs[String(ch)] != nil {
                 var j = i + 1
-                if ch != "π", Self.currencySigns[String(ch)] == nil { while j < chars.count, chars[j].isLetter || chars[j].isNumber { j += 1 } }
+                if ch.isLetter && ch != "π" || ch == "°" {
+                    while j < chars.count, chars[j].isLetter || chars[j].isNumber { j += 1 }
+                    // "C$", "US$": letters that belong to the sign after them.
+                    if j < chars.count, chars[j] == "$", Currencies.code(forSign: String(chars[i...j]), local: nil) != nil { j += 1 }
+                }
                 tokens.append(String(chars[i..<j]))
                 i = j
             } else if i + 1 < chars.count, ["<<", ">>", "->", "**"].contains(String(chars[i...i + 1])) {
@@ -242,13 +261,21 @@ private struct Parser {
     mutating func conversion() throws(Calculator.Failure) -> Value {
         var value = try bitOr()
         if take("to", "in", "as", "a", "en", "→", "->") != nil {
-            guard let name = peek, let unit = calc.unit(named: name) else {
-                throw Calculator.Failure(message: "unknown unit")
-            }
-            index += 1
+            guard let (unit, length) = unitAhead() else { throw Calculator.Failure(message: "unknown unit") }
+            index += length
             value = try value.converted(to: unit)
         }
         return value
+    }
+
+    /// The unit at this point and how many words it takes: "km", or "dólares canadienses".
+    func unitAhead() -> (Dimension, Int)? {
+        for length in [3, 2, 1] where index + length <= tokens.count {
+            let words = tokens[index..<index + length]
+            if length > 1, !words.allSatisfy({ $0.first?.isLetter == true }) { continue }
+            if let unit = calc.unit(named: words.joined(separator: " ")) { return (unit, length) }
+        }
+        return nil
     }
 
     mutating func bitOr() throws(Calculator.Failure) -> Value {
@@ -368,6 +395,15 @@ private struct Parser {
             return try withUnit(value)
         }
         if let number = Self.number(token) { return try withUnit(Value(number: number)) }
+        // "$10", "C$500", "$-5", "$(2+3)": the sign first.
+        if token.last?.isLetter == false, calc.currency(named: token) != nil, let unit = calc.unit(named: token) {
+            let negative = take("-") != nil
+            if !negative { _ = take("+") }
+            guard peek == "(" || peek.flatMap(Self.number) != nil else { throw Calculator.Failure(message: "incomplete") }
+            let amount = try primary()
+            guard amount.unit == nil || amount.unit is UnitCurrency else { throw Calculator.Failure(message: "unexpected unit") }
+            return Value(number: negative ? -amount.number : amount.number, unit: amount.unit ?? unit) // "$5 MXN": the code says which $
+        }
         if token == "√", peek != "(" { return Value(number: try unary().number.squareRoot()) } // √16
         let name = token.lowercased()
         if take("(") != nil {
@@ -393,18 +429,26 @@ private struct Parser {
         case "e": return Value(number: M_E)
         case "tau": return Value(number: 2 * .pi)
         case "ans": return Value(number: calc.answer)
-        default: throw Calculator.Failure(message: "unknown \(token)")
+        default:
+            // A currency on its own is one of it ("euro a córdobas"); before a number, that many ("USD 5").
+            index -= 1
+            guard token.last?.isLetter == true, let (unit, length) = unitAhead(),
+                  unit is UnitCurrency else { throw Calculator.Failure(message: "unknown \(token)") }
+            index += length
+            guard let amount = peek.flatMap(Self.number) else { return Value(number: 1, unit: unit) }
+            index += 1
+            return Value(number: amount, unit: unit)
         }
     }
 
     /// A unit right after a number or parenthesis: "24px", "(2+3) km".
     mutating func withUnit(_ value: Value) throws(Calculator.Failure) -> Value {
-        guard value.unit == nil, let name = peek, let unit = calc.unit(named: name) else { return value }
+        guard value.unit == nil, let name = peek, let (unit, length) = unitAhead() else { return value }
         // "in" between two values is the conversion keyword: "5 cm in in".
         // "5 in in cm" is 5 inches; "5 in cm" converts.
         if name == "in", index + 1 < tokens.count, calc.unit(named: tokens[index + 1]) != nil,
            !["in", "to", "as", "a", "en"].contains(tokens[index + 1]) { return value }
-        index += 1
+        index += length
         return Value(number: value.number, unit: unit)
     }
 

@@ -164,3 +164,82 @@ import Testing
         #expect(throws: Calculator.Failure.self) { try value("sqrt(16 m2)") }
     }
 }
+
+@Suite struct CurrencyNameTests {
+    static let rates: [String: Double] = ["USD": 1, "EUR": 0.5, "NIO": 40, "MXN": 20, "COP": 4000, "CAD": 1.25, "GBP": 0.8, "CHF": 0.9,
+                                          "CUP": 24, "NOK": 10, "SEK": 11, "INR": 80, "AUD": 1.5]
+    func calc(_ local: String? = "NIO") -> Calculator { Calculator(rates: Self.rates, local: local) }
+    func value(_ text: String, _ local: String? = "NIO") throws -> Double { try calc(local).evaluate(text).value }
+
+    @Test func namesInBothLanguages() throws {
+        #expect(try value("10 euros a córdobas") == 800)
+        #expect(try value("10 Euro a Cordobas") == 800)
+        #expect(try value("5 dólares canadienses a dólares") == 4)
+        #expect(try value("5 canadian dollars to usd") == 4)
+        #expect(try value("euro a córdobas") == 80) // no amount: one
+        #expect(try value("80 córdobas nicaragüenses a libras esterlinas") == 1.6)
+        #expect(abs(try value("9 swiss francs to usd") - 10) < 1e-9)
+    }
+
+    @Test func signs() throws {
+        #expect(try value("C$400 a $") == 10)
+        #expect(try value("400 C$ a USD") == 10)
+        #expect(try value("$10 a C$") == 400)
+        #expect(try value("$10 + $5") == 15)
+        #expect(try calc().evaluate("$1,000").unit == "USD")
+        #expect(try calc("MXN").evaluate("$100").unit == "MXN") // a plain $ is the peso there
+        #expect(try calc("CAD").evaluate("C$100").unit == "CAD")
+        #expect(try calc("MXN").evaluate("US$100").unit == "USD")
+        #expect(throws: Calculator.Failure.self) { try value("3 $ 4") }
+        #expect(try value("$-10") == -10)
+        #expect(try value("$+5") == 5)
+        #expect(try value("C$-400 a $") == -10)
+        #expect(try value("$(5+5) a C$") == 400)
+        #expect(try value("USD 5 a NIO") == 200)
+        #expect(try value("$5 usd a C$") == 200)
+        #expect(try value("C$400 a$") == 10)
+        #expect(try value("$1,500.75") == 1500.75)
+        #expect(try value("$1.500,75") == 1500.75)
+        #expect(try value("100 dólares americanos a córdobas") == 4000)
+        #expect(throws: Calculator.Failure.self) { try value("$") }
+    }
+
+    @Test func localMeaning() throws {
+        #expect(try calc("COP").evaluate("100 pesos").unit == "COP")
+        #expect(throws: Calculator.Failure.self) { try value("100 pesos") } // which one? it asks
+        #expect(calc().suggestions(for: "100 pesos a usd").map(\.code) == ["MXN", "COP"]) // not CUP: "cup" is a measure
+    }
+
+    @Test func suggestions() throws {
+        func first(_ text: String) -> Calculator.Suggestion? { calc().suggestions(for: text).first }
+        #expect(first("100 NIIO a usd") == .init(code: "NIO", expression: "100 NIO a usd"))
+        #expect(first("100 usd a NIIO")?.expression == "100 usd a NIO")
+        #expect(first("100 cordovas a usd")?.code == "NIO")
+        #expect(first("100 dolarez")?.code == "USD")
+        #expect(first("100 eurso a usd")?.code == "EUR")
+        #expect(first("100 libras a euros")?.code == "GBP")
+        #expect(calc().suggestions(for: "100 usd a eur").isEmpty)
+        #expect(calc().suggestions(for: "100 xyzzyx").isEmpty)
+        #expect(calc().unknownWord(in: "100 xyzzyx") == "xyzzyx")
+        #expect(calc().unknownWord(in: "sin(") == nil)
+        for typing in ["10 kilom", "10 córd", "100 dol", "10 gram", "1,80 met", "5 mil", "10 yar", "roun", "sqr"] {
+            #expect(calc().suggestions(for: typing).isEmpty, "\(typing)")
+            #expect(calc().unknownWord(in: typing).map { calc().isStillTyping($0, in: typing) } ?? true, "\(typing)")
+        }
+        #expect(!calc().isStillTyping("xyzzyx", in: "100 xyzzyx"))
+        // The other word of the name wrong, two words wrong, the same one twice.
+        #expect(first("100 dolares canadiences a usd") == .init(code: "CAD", expression: "100 CAD a usd"))
+        #expect(first("100 canadian dolars to usd")?.code == "CAD")
+        #expect(first("100 pesos mexicano a usd")?.code == "MXN")
+        #expect(first("100 cordovas a dolarez")?.expression == "100 NIO a USD")
+        #expect(first("10 pesos + 5 pesos")?.expression == "10 MXN + 5 MXN")
+        #expect(Calculator().suggestions(for: "100 NIIO").isEmpty) // no rates, nothing to offer
+    }
+
+    @Test func unitsKeepTheirMeaning() throws {
+        #expect(try calc().evaluate("2 cup to ml").unit == "mL")
+        #expect(try calc().evaluate("10 libras a kg").unit == "kg")
+        #expect(try value("0xFF & 0x3C") == 0x3C)
+        #expect(calc().mentionsCurrency(in: "10 córdobas") && calc().mentionsCurrency(in: "$5") && !calc().mentionsCurrency(in: "2 cup a ml"))
+    }
+}

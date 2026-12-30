@@ -28,11 +28,11 @@ private let screen = CGRect(x: 0, y: 0, width: 1470, height: 956)
     #expect(rect.maxY == screen.maxY)
 }
 
-@Test func floatingPillSitsInsideTheMenuBar() {
-    // A 20 pt pill with 2 pt clear above and below in the 24 pt menu bar of a screen without a notch.
-    let pill = NotchGeometry.fallbackSize.height - NotchGeometry.floatGap
-    #expect(pill == 20)
-    #expect(24 - NotchGeometry.fallbackSize.height == NotchGeometry.floatGap)
+@Test func floatingPillIsShapedLikeTheIPhonesAndEasyToReach() {
+    let size = NotchGeometry.fallbackSize, pill = size.height - NotchGeometry.floatGap
+    #expect(pill == 26)
+    #expect(abs(size.width / pill - 126 / 37) < 0.05)
+    #expect(NotchGeometry.reachWidth >= 2 * size.width)
 }
 
 @Test func panelIsCenteredOnIslandAndTouchesTop() {
@@ -55,4 +55,13 @@ private let screen = CGRect(x: 0, y: 0, width: 1470, height: 956)
     let taller = NotchGeometry.adjusted(notch, extraHeight: 2)
     #expect(taller.maxY == notch.maxY && taller.height == 34)
     #expect(NotchGeometry.adjusted(notch, extraHeight: 50).height == 38)
+}
+
+@Test func keepsClearOfTheMenus() {
+    let pill = NotchGeometry.fallbackSize
+    #expect(NotchGeometry.menuRoom(start: 10, menus: [40, 60, 90], island: 300) == 100)
+    #expect(NotchGeometry.menuRoom(start: 10, menus: [140, 160], island: 300) == -10)
+    #expect(NotchGeometry.reach(pill: pill, menuRoom: .infinity) == CGSize(width: NotchGeometry.reachWidth, height: pill.height))
+    #expect(NotchGeometry.reach(pill: pill, menuRoom: 20) == pill)
+    #expect(NotchGeometry.reach(pill: pill, menuRoom: -10) == CGSize(width: pill.width, height: NotchGeometry.edgeHeight))
 }
