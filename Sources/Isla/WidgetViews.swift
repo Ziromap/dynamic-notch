@@ -1481,6 +1481,10 @@ extension AgendaEvent {
 struct CalendarWidget: View {
     let calendar: CalendarMonitor
     @State private var filtering = QA.env["ISLA_CALENDAR"] == "filter"
+    @State private var composing = false
+    @AppStorage("calendarView") private var savedMode = CalendarMode.list
+    /// Saved on change, not bound to the setting: changed from a button inside the page, @AppStorage skips the animation.
+    @State private var hidesEvents = QA.env["ISLA_CALENDAR"].map { $0.contains("only") } ?? UserDefaults.standard.bool(forKey: "calendarHidesEvents")
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Past these, a day ends in "and 3 more".
     private static let perDay = 6
@@ -1488,15 +1492,98 @@ struct CalendarWidget: View {
     var body: some View {
         VStack(spacing: 12) {
             if filtering && hasFilter {
-                filterButton
+                HStack { Spacer(); filterButton }
                 CalendarFilter(calendar: calendar)
             } else {
-                // On the line of "Hoy", to leave the height to the events.
-                content.overlay(alignment: .topTrailing) { if hasFilter { filterButton } }
-                RemindersSection(calendar: calendar)
+                if composing, calendar.access == .granted {
+                    EventComposer(calendar: calendar, day: composerDay) { calendar.draft = ""; toggle { composing = false } }
+                        .transition(.blurSwap(reduceMotion: reduceMotion))
+                }
+                // On the line of "Hoy" or the month's name, to leave the height to the events.
+                Group { if mode == .list { content } else { CalendarPages(calendar: calendar, mode: mode, openMonth: { savedMode = .month }, hidesEvents: $hidesEvents) } }
+                    .frame(maxWidth: .infinity)
+                    .overlay(alignment: .topTrailing) { if calendar.access == .granted { controls } }
+                if mode == .list { RemindersSection(calendar: calendar) }
             }
         }
-        .onAppear { calendar.refreshAccess() } // you may have just changed it in System Settings
+        .onAppear {
+            calendar.refreshAccess() // you may have just changed it in System Settings
+            composing = !calendar.draft.isEmpty // half-written when the island closed
+            calendar.resetMonth() // it may be another day by now
+        }
+        .onChange(of: hidesEvents) { if QA.env["ISLA_CALENDAR"] == nil { UserDefaults.standard.set(hidesEvents, forKey: "calendarHidesEvents") } }
+        // The day you're writing for is the chosen one, so you see it and it's still that one when you come back.
+        .onChange(of: [AnyHashable(composing), calendar.page, mode]) {
+            if composing, let day = composerDay, day != calendar.selected { toggle { calendar.select(day) } }
+        }
+        .onDisappear { calendar.resetMonth() } // here too, so the month left behind doesn't flash next time
+    }
+
+    /// The chosen day, if you can see it; on another page, today or its first.
+    private var composerDay: Date? {
+        guard mode == .week || mode == .month else { return nil }
+        let c = Calendar.current, today = c.startOfDay(for: Date())
+        return [calendar.selected, today].first { c.isDate($0, equalTo: calendar.page, toGranularity: mode.unit) }
+            ?? c.dateInterval(of: mode.unit, for: calendar.page)?.start
+    }
+
+    private var mode: CalendarMode {
+        guard calendar.access == .granted else { return .list }
+        return CalendarMode.allCases.first { QA.env["ISLA_CALENDAR"]?.contains($0.rawValue) == true } ?? savedMode
+    }
+
+    private func toggle(_ change: () -> Void) {
+        withAnimation(reduceMotion ? IslandMotion.reduced : .spring(response: 0.3, dampingFraction: 1), change)
+    }
+
+    private var controls: some View {
+        HStack(spacing: 6) {
+            if !composing {
+                Button { toggle { composing = true } } label: { icon("plus") }
+                    .buttonStyle(PressScale())
+                    .help(tr("Nuevo evento", "New event")).accessibilityLabel(tr("Nuevo evento", "New event"))
+            }
+            if someHidden { filterButton } // on sight only while it hides something
+            viewMenu
+        }
+    }
+
+    /// The view and its calendars, in one button.
+    private var viewMenu: some View {
+        Menu {
+            Picker(tr("Vista", "View"), selection: Binding(get: { mode }, set: { show($0) })) {
+                ForEach(CalendarMode.allCases, id: \.self) { Text($0.name).tag($0) }
+            }
+            .pickerStyle(.inline).labelsHidden()
+            if hasFilter {
+                Divider()
+                Button(tr("Filtrar calendarios…", "Filter Calendars…")) { toggle { filtering = true } }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(mode.name)
+                Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).opacity(0.6)
+            }
+            .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.8))
+            .padding(.horizontal, 10).frame(height: 24).background(.white.opacity(0.1), in: Capsule())
+            .contentShape(Capsule())
+        }
+        .menuStyle(.button).buttonStyle(PressScale()).menuIndicator(.hidden).fixedSize()
+        .help(tr("Cambiar de vista", "Change the view"))
+        .accessibilityLabel(tr("Vista", "View")).accessibilityValue(mode.name)
+    }
+
+    private func show(_ item: CalendarMode) {
+        guard item != mode else { return }
+        toggle {
+            if item == .list || mode == .list { calendar.resetMonth(keepingDraft: false) } else { calendar.keepPlace(mode.unit) }
+            savedMode = item
+        }
+    }
+
+    private func icon(_ symbol: String) -> some View {
+        Image(systemName: symbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.8))
+            .frame(width: 30, height: 24).background(.white.opacity(0.1), in: Capsule())
     }
 
     @ViewBuilder private var content: some View {
@@ -1524,7 +1611,7 @@ struct CalendarWidget: View {
                                 Text(day <= context.date ? tr("Hoy", "Today") : tr("Mañana", "Tomorrow"))
                                     .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.45))
                                     .padding(.leading, 4).accessibilityAddTraits(.isHeader)
-                                    .frame(minHeight: day == days[0].day && hasFilter ? 24 : 0) // beside the filter
+                                    .frame(minHeight: day == days[0].day ? 24 : 0) // beside the buttons
                                 ForEach(shown) { EventRow(event: $0, now: context.date) { CalendarMonitor.open($0) } }
                                 if events.count > shown.count, let first = events.first {
                                     Button(tr("y \(events.count - Self.perDay) más", "and \(events.count - Self.perDay) more")) { CalendarMonitor.open(first) }
@@ -1547,19 +1634,18 @@ struct CalendarWidget: View {
 
     private var filterButton: some View {
         let all = calendar.filter.flatMap(\.calendars), seen = all.count { !calendar.hidden.contains($0.id) }
-        return HStack {
-            Spacer()
-            Button { withAnimation(reduceMotion ? IslandMotion.reduced : .spring(response: 0.3, dampingFraction: 1)) { filtering.toggle() } } label: {
-                Label(filtering ? tr("Listo", "Done")
-                        : seen == all.count ? tr("Todos los calendarios", "All calendars") : tr("\(seen) de \(all.count) calendarios", "\(seen) of \(all.count) calendars"),
-                      systemImage: filtering ? "checkmark" : "line.3.horizontal.decrease")
-                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.8))
-                    .padding(.horizontal, 10).padding(.vertical, 5)
-                    .background(.white.opacity(0.1), in: Capsule())
-            }
-            .buttonStyle(PressScale())
-            .help(tr("Elegir qué calendarios ver", "Choose which calendars to see"))
+        return Button { toggle { filtering.toggle() } } label: {
+            let active = !filtering && seen < all.count // like a toggle that's on: some calendars are hidden
+            Label(filtering ? tr("Listo", "Done") : tr("Filtrar", "Filter"),
+                  systemImage: filtering ? "checkmark" : "line.3.horizontal.decrease")
+                .font(.system(size: 11, weight: .semibold)).foregroundStyle(active ? .black : .white.opacity(0.8))
+                .padding(.horizontal, 10).frame(height: 24)
+                .background(.white.opacity(active ? 0.9 : 0.1), in: Capsule())
         }
+        .buttonStyle(PressScale())
+        .help(tr("Elegir qué calendarios ver", "Choose which calendars to see"))
+        .accessibilityLabel(filtering ? tr("Listo", "Done") : tr("Filtrar", "Filter"))
+        .accessibilityValue(filtering ? "" : tr("Ves \(seen) de \(all.count) calendarios", "\(seen) of \(all.count) calendars shown"))
     }
 
     private var addAccount: (String, () -> Void)? {
@@ -1581,6 +1667,7 @@ struct CalendarWidget: View {
             }
         }
         .foregroundStyle(.white.opacity(0.45))
+        .padding(.top, calendar.access == .granted ? 34 : 0) // under the buttons
     }
 
     /// "4 min", "1 h 20 min", "ahora".

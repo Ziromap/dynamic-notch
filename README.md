@@ -67,7 +67,7 @@ A menu bar app (no Dock icon) that blends into the notch and opens with an anima
 
 - **Music:** artwork, controls, progress bar and a visualizer in the artwork's colours (Music and Spotify), synced lyrics (from LRCLIB, off until you turn them on), or the Covers view to flip through the playlist's albums. Any other app playing sound gets previous, pause and next.
 - **Live activities beside the notch:** music, stopwatch, timer, next event, shelf, Keep awake, volume and camera or microphone in use; up to 3 at once, as on iOS.
-- **Tabs:** clock, calendar and reminders, stopwatch, timer (with Focus, Pomodoro-style: 25 + 5 or 50 + 10, four rounds), clipboard, file shelf (with AirDrop), batteries (Mac, AirPods and other devices), system, mirror (camera) and quick notes saved to Notes.
+- **Tabs:** clock, calendar (today and tomorrow, the week, the month or the year, and new events in one phrase: "Meeting tomorrow 3 pm") and reminders, stopwatch, timer (with Focus, Pomodoro-style: 25 + 5 or 50 + 10, four rounds), clipboard, file shelf (with AirDrop), batteries (Mac, AirPods and other devices), system, mirror (camera) and quick notes saved to Notes.
 - **System:** CPU and memory with the apps using the most, Keep awake (1 h, 2 h or no limit, with a countdown beside the notch), Claude Code and Codex usage (off until you turn it on; read from their local logs, nothing is sent), batteries and storage, in the order you choose.
 - **Shelf:** click files to select them (⇧ for a range, ⌘A for all), then send them with AirDrop or convert them all at once: images to JPG, PNG, HEIC or PDF, videos to MP4 or M4A audio. Icons or a list with whole names.
 - **No notch?** On other displays Dynamic Notch is a small pill in the menu bar that hides while nothing is going on and drops down when you point at the top center.
@@ -93,7 +93,7 @@ Each permission is asked for only when you use the feature that needs it:
 |---|---|
 | Automation (Music, Spotify, Finder, Notes) | Artwork and controls; selected files for the shelf; saving notes |
 | System audio recording | Moving the visualizer to the music. Nothing is recorded |
-| Calendars and Reminders | Today's and tomorrow's events, from the calendars you choose (iCloud, Google, Outlook…), and today's reminders |
+| Calendars and Reminders | Your events, from the calendars you choose (iCloud, Google, Outlook…), today's reminders, and adding the events you write |
 | Camera | The Mirror tab. Nothing is recorded |
 | Accessibility | Only if you turn on cutting and pasting files with ⌘X / ⌘V in Finder, pasting directly from the clipboard search, keeping clear of the app's menus, or the buttons for music apps other than Music and Spotify |
 

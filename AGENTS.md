@@ -88,7 +88,7 @@ The app should look like one piece. A new feature reuses these:
   - 0.35–0.45 for captions and section titles;
   - 0.08–0.12 for the fill of cards and buttons.
 
-  Color is only for meaning: red for danger or full, orange for warning, green for done, and the album's
+  Color is only for meaning: red for danger or full, orange for warning, green for done, red also for today in the Calendar, and the album's
   own colors in Music. Don't add brand colors.
 - **System font, SF Symbols.** `.font(.system(size:weight:))`, usually 11–14 pt semibold or medium, bigger
   only for a tab's main figure (the clock, the timer). Icons are SF Symbols, never images you add.

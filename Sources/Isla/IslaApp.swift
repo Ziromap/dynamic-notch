@@ -238,7 +238,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model.tools.demo(mode, result: ["result", "palette", "dates-result"].contains(tools))
         }
         if let note = env["ISLA_NOTE"] { model.notes.draft = note } // QA: saved under "quickNote"; delete it after
-        if env["ISLA_CALENDAR"] != nil { model.calendar.demo(filtered: env["ISLA_CALENDAR"] == "filter") }
+        if let mode = env["ISLA_CALENDAR"] { model.calendar.demo(filtered: mode == "filter", writing: mode.contains("add")) }
         if env["ISLA_STORAGE"] != nil { model.storage.demo() } // QA: a sample cleanup list, no script run
         if let files = env["ISLA_SHELF"] { // QA: shelve these paths (":"-separated) for screenshots
             model.shelf.add(files.split(separator: ":").map { URL(fileURLWithPath: String($0)) })
@@ -379,6 +379,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         panel.onSwipe = { [model] direction in model.swipe(direction) }
         model.cursorNearIsland = { [weak self] in self?.panel.frame.contains(NSEvent.mouseLocation) ?? false }
+        model.openHeight = { [weak self] in
+            guard let self else { return 0 }
+            return IslandView.expandedSize(for: self.notch.size, content: self.model.contentHeights[self.model.contentID], heights: self.model.heights).height
+        }
         model.cursorInIsland = { [weak self] in
             guard let self, let model = self.model as IslandModel? else { return false }
             var size = model.expanded ? IslandView.expandedSize(for: self.notch.size, content: model.contentHeights[model.contentID],

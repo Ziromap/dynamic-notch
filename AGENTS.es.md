@@ -93,7 +93,7 @@ La app tiene que verse como una sola pieza. Una función nueva reutiliza esto:
   - entre 0,35 y 0,45 para los pies de texto y los títulos de sección;
   - entre 0,08 y 0,12 para el relleno de tarjetas y botones.
 
-  El color solo comunica algo: rojo para peligro o lleno, naranja para un aviso y verde para algo hecho.
+  El color solo comunica algo: rojo para peligro o lleno, naranja para un aviso y verde para algo hecho; el rojo también marca hoy en el Calendario.
   La excepción son los colores de la carátula en Música. No se añaden colores de marca.
 - **Fuente del sistema e iconos SF Symbols.**
   - Usa `.font(.system(size:weight:))`, normalmente entre 11 y 14 pt en semibold o medium.

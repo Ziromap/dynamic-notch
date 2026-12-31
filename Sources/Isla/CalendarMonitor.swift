@@ -35,7 +35,23 @@ final class CalendarMonitor {
 
     @ObservationIgnored private let store = EKEventStore()
     @ObservationIgnored private var wakeTask: Task<Void, Never>?
-    @ObservationIgnored private var isDemo = false
+    @ObservationIgnored private(set) var isDemo = false
+
+    /// The month's page: the chosen day, and what's on each day around it. Read only while it's on screen.
+    private(set) var selected = Calendar.current.startOfDay(for: Date())
+    /// A day of the month on the page; turning pages keeps the chosen day.
+    private(set) var page = Date()
+    private(set) var monthEvents: [Date: [AgendaEvent]] = [:]
+    @ObservationIgnored private var everyMonthEvent: [AgendaEvent] = []
+    @ObservationIgnored private var monthOpen = false
+
+    /// The event being written, kept if the island closes meanwhile.
+    var draft = ""
+    /// `stuck`: it couldn't be undone.
+    enum Outcome { case created, undone, failed, stuck }
+    var outcome: Outcome?
+    private(set) var createdIn = ""
+    @ObservationIgnored private var created: EKEvent?
 
     func start() {
         access = Self.currentAccess
@@ -59,7 +75,7 @@ final class CalendarMonitor {
         guard events != access || reminders != reminderAccess else { return }
         access = events
         reminderAccess = reminders
-        if events != .granted { self.events = []; everyEvent = []; filter = [] }
+        if events != .granted { self.events = []; everyEvent = []; filter = []; monthEvents = [:]; everyMonthEvent = [] }
         if reminders != .granted { self.reminders = [] }
         reload()
     }
@@ -102,13 +118,130 @@ final class CalendarMonitor {
         if visible { hidden.subtract(ids) } else { hidden.formUnion(ids) }
         if !isDemo { UserDefaults.standard.set(hidden.sorted(), forKey: "hiddenCalendars") }
         events = everyEvent.filter { !hidden.contains($0.calendarID) }
+        sortMonth()
         refreshSoon(announce: false) // you're looking at the list: no alert on top of it
+    }
+
+    // MARK: The month
+
+    func select(_ day: Date) {
+        selected = Calendar.current.startOfDay(for: day)
+        turn(to: selected)
+    }
+
+    func turn(to month: Date) {
+        let same = Calendar.current.isDate(month, equalTo: page, toGranularity: .month)
+        page = month
+        if !same { reloadMonth() }
+    }
+
+    /// Back to today, unless you're halfway through writing an event for another day.
+    func resetMonth(keepingDraft: Bool = true) {
+        let today = Calendar.current.startOfDay(for: Date())
+        if !keepingDraft || draft.isEmpty || selected < today { selected = today }
+        turn(to: selected)
+    }
+
+    /// Between weeks, months and years you stay where you were: on the chosen day if the page you leave (`unit`) has it.
+    func keepPlace(_ unit: Calendar.Component) {
+        if Calendar.current.isDate(page, equalTo: selected, toGranularity: unit) { turn(to: selected) }
+    }
+
+    func openMonth() { monthOpen = true; reloadMonth() }
+    func closeMonth() { monthOpen = false }
+
+    private var monthDays: [Date] { Agenda.weeks(of: page).flatMap { $0 } }
+
+    private func reloadMonth() {
+        guard monthOpen, access == .granted else { return }
+        if isDemo { everyMonthEvent = everyEvent } else {
+            guard let first = monthDays.first, let last = monthDays.last, let end = Calendar.current.date(byAdding: .day, value: 1, to: last) else { return }
+            everyMonthEvent = read(from: first, to: end)
+            if !(first..<end).contains(selected), let next = Calendar.current.date(byAdding: .day, value: 1, to: selected) {
+                let known = Set(everyMonthEvent.map(\.id))
+                everyMonthEvent += read(from: selected, to: next).filter { !known.contains($0.id) }
+            }
+        }
+        sortMonth()
+    }
+
+    private func sortMonth() {
+        guard monthOpen else { return }
+        monthEvents = Agenda.events(everyMonthEvent.filter { !hidden.contains($0.calendarID) }, on: Array(Set(monthDays + [selected])))
+    }
+
+    // MARK: New events
+
+    static let ownName = "Dynamic Notch"
+
+    /// Saves it in the app's own calendar, made the first time.
+    func create(_ quick: QuickEvent) {
+        if isDemo {
+            everyEvent.append(AgendaEvent(id: "new\(everyEvent.count)", title: quick.title, start: quick.start, end: quick.end, isAllDay: quick.isAllDay,
+                                          color: [0.35, 0.34, 0.84], calendarID: "own", calendarName: Self.ownName))
+            createdIn = Self.ownName
+        } else {
+            do {
+                let calendar = try ownCalendar()
+                let event = EKEvent(eventStore: store)
+                event.calendar = calendar
+                event.title = quick.title
+                event.isAllDay = quick.isAllDay
+                event.startDate = quick.start
+                // For EventKit an all-day event ends on its last day, not at the midnight after.
+                event.endDate = quick.isAllDay ? quick.end.addingTimeInterval(-1) : quick.end
+                try store.save(event, span: .thisEvent, commit: true)
+                created = event
+                createdIn = calendar.title
+                if hidden.contains(calendar.calendarIdentifier) { show([calendar.calendarIdentifier], true) } // or it would seem lost
+            } catch {
+                store.reset() // or the half-made event would go along with the next one
+                created = nil
+                outcome = .failed
+                return
+            }
+        }
+        draft = ""
+        outcome = .created
+        if monthOpen { select(quick.start) }
+        if isDemo { show([], true); reloadMonth() } else { reloadEvents(announce: false) } // you just wrote it: no alert over Undo
+    }
+
+    func undoCreate() {
+        if isDemo { everyEvent.removeLast(); show([], true); reloadMonth(); outcome = .undone; return }
+        guard let event = created else { return }
+        do { try store.remove(event, span: .thisEvent, commit: true); created = nil; outcome = .undone } catch { outcome = .stuck }
+        reloadEvents(announce: false)
+    }
+
+    /// "Dynamic Notch", in iCloud if you use it (so it's on your iPhone too), or on this Mac. Found by its id, since you
+    /// can rename it, or by its name when syncing changed the id.
+    private func ownCalendar() throws -> EKCalendar {
+        let key = "ownCalendar", all = store.calendars(for: .event).filter(\.allowsContentModifications)
+        let saved = UserDefaults.standard.string(forKey: key)
+        if let found = all.first(where: { $0.calendarIdentifier == saved }) ?? all.first(where: { $0.title == Self.ownName }) {
+            UserDefaults.standard.set(found.calendarIdentifier, forKey: key)
+            return found
+        }
+        let cloud = store.sources.filter { $0.sourceType == .calDAV && $0.title == "iCloud" }, local = store.sources.filter { $0.sourceType == .local }
+        for source in cloud + local {
+            let calendar = EKCalendar(for: .event, eventStore: store)
+            calendar.title = Self.ownName
+            calendar.source = source
+            calendar.color = .systemIndigo
+            do { try store.saveCalendar(calendar, commit: true) } catch { continue }
+            UserDefaults.standard.set(calendar.calendarIdentifier, forKey: key)
+            return calendar
+        }
+        // Only accounts where an app can't make calendars (Google, Outlook): your usual one, and the note says which.
+        guard let usual = store.defaultCalendarForNewEvents else { throw CocoaError(.fileWriteUnknown) }
+        return usual
     }
 
     func showAll() { show(Array(hidden), true) }
 
-    /// QA hook: fake events for screenshots. `filtered`: one calendar turned off.
-    func demo(filtered: Bool = false) {
+    /// QA hook: fake events for screenshots. `filtered`: one calendar turned off. `writing`: an event half-written.
+    func demo(filtered: Bool = false, writing: Bool = false) {
         let now = Date()
         isDemo = true
         access = .granted
@@ -130,6 +263,14 @@ final class CalendarMonitor {
             AgendaEvent(id: "5", title: tr("Llamada con el cliente", "Client call"), start: tomorrow.addingTimeInterval(36000), end: tomorrow.addingTimeInterval(37800),
                         color: work.color, calendarID: work.id, calendarName: work.name),
         ]
+        // The rest of the month, for its dots.
+        for (i, (offset, item)) in [(-20, work), (-17, personal), (-17, work), (-13, project), (-9, work), (-6, holidays), (-3, personal), (-2, work), (5, project), (8, work)].enumerated() {
+            let day = Calendar.current.date(byAdding: .day, value: offset, to: Calendar.current.startOfDay(for: now)) ?? now
+            everyEvent.append(AgendaEvent(id: "m\(i)", title: item.name, start: day.addingTimeInterval(36000), end: day.addingTimeInterval(39600),
+                                          color: item.color, calendarID: item.id, calendarName: item.name))
+        }
+        if writing { draft = tr("Cena con Ana el viernes 8 pm", "Dinner with Ana friday 8 pm") }
+        if QA.env["ISLA_CALENDAR"] == "empty" { everyEvent = [] }
         hidden = filtered ? [holidays.id] : []
         events = everyEvent.filter { !hidden.contains($0.calendarID) }
         reminderAccess = .granted
@@ -229,7 +370,7 @@ final class CalendarMonitor {
     }
 
     /// Today and tomorrow, across the calendars you see.
-    private func reloadEvents() {
+    private func reloadEvents(announce: Bool = true) {
         guard access == .granted, !isDemo else { return refreshSoon() }
         let calendars = store.calendars(for: .event)
         filter = Dictionary(grouping: calendars) { $0.source?.sourceIdentifier ?? "" }.map { id, calendars in
@@ -240,8 +381,15 @@ final class CalendarMonitor {
         }.sorted { ($0.name, $0.id) < ($1.name, $1.id) }
         let now = Date()
         let end = Calendar.current.date(byAdding: .day, value: 2, to: Calendar.current.startOfDay(for: now)) ?? now
-        let predicate = store.predicateForEvents(withStart: now.addingTimeInterval(-86400), end: end, calendars: nil)
-        everyEvent = store.events(matching: predicate).filter { $0.status != .canceled }.map { event in
+        everyEvent = read(from: now.addingTimeInterval(-86400), to: end)
+        events = everyEvent.filter { !hidden.contains($0.calendarID) }
+        reloadMonth()
+        refreshSoon(announce: announce)
+    }
+
+    private func read(from start: Date, to end: Date) -> [AgendaEvent] {
+        let predicate = store.predicateForEvents(withStart: start, end: end, calendars: nil)
+        return store.events(matching: predicate).filter { $0.status != .canceled }.map { event in
             AgendaEvent(id: "\(event.calendarItemIdentifier)@\(event.startDate.timeIntervalSince1970)",
                                itemID: event.calendarItemIdentifier, title: event.title ?? tr("Sin título", "Untitled"),
                                start: event.startDate, end: event.endDate, isAllDay: event.isAllDay,
@@ -249,8 +397,6 @@ final class CalendarMonitor {
                                meetingURL: Agenda.meetingURL(in: [event.url?.absoluteString, event.location, event.notes]),
                                color: Self.rgb(event.calendar.color), calendarID: event.calendar.calendarIdentifier, calendarName: event.calendar.title)
         }
-        events = everyEvent.filter { !hidden.contains($0.calendarID) }
-        refreshSoon()
     }
 
     private func refreshSoon(announce: Bool = true) {

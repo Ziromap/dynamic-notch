@@ -144,15 +144,13 @@ struct IslandView: View {
                                   startPoint: .top, endPoint: .bottom))
             // Only while open (kept mounted when closed, it cost ~3% CPU recomposing behind the notch).
             // It arrives under still-opaque black that eases off, so its colour never pops in mid-opening.
-            // The glass keeps one size, the whole panel (past the tallest island and its bounce), and the
-            // island's clip reveals it: resized along, the system glass trailed the spring and drew a second
-            // edge inside the outline. Fixed, a tab of another height doesn't resize it either.
+            // Its view is as big as the whole panel (past the tallest island and its bounce); inside it, the
+            // glass takes the island's size on every frame, so its edge is always the outline's.
             .background(alignment: .top) {
-                if #available(macOS 26, *), let backdrop, model.expanded {
+                if #available(macOS 26, *) {
                     let panel = Self.panelSize(for: notch)
-                    Backdrop(theme: backdrop, island: size, notch: notch, opening: animation)
+                    GrowingGlass(themed: glassTheme, shown: glass, clear: clearGlass, island: size, notchHeight: notch.height)
                         .frame(width: panel.width, height: panel.height)
-                        .transition(.opacity.animation(.easeOut(duration: 0.25)))
                 }
             }
             .frame(width: size.width, height: size.height)
@@ -483,10 +481,13 @@ private struct ExpandedContent: View {
 }
 
 /// Apple-style press feedback: shrinks the instant it's pressed, springs back on release.
+/// By a tenth at most, and never more than 6 pt: on a wide row a tenth would be a jump.
 struct PressScale: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.9 : 1)
+            .visualEffect { [pressed = configuration.isPressed] label, geometry in
+                label.scaleEffect(pressed ? max(0.9, 1 - 6 / max(geometry.size.width, 1)) : 1)
+            }
             .animation(.spring(response: 0.2, dampingFraction: 0.6), value: configuration.isPressed)
     }
 }
@@ -541,30 +542,14 @@ private final class DroppedURLs: @unchecked Sendable {
 /// which unlike SwiftUI's doesn't change look with the keyboard).
 /// Desenfoque: the regular, frosted glass, which follows System Settings › Appearance (clear ↔ tinted).
 /// Cristal: the clear glass of the iPhone's island, which bends what's behind it at the edges like a lens.
+///
+/// Hands the glass the island's size on every frame of the spring. It takes a SwiftUI view: on the
+/// AppKit one itself, Animatable is ignored, and a shrinking island's glass jumped ahead of its outline.
+/// Mounted while closed too, without the glass: a new view has no size to grow from, and trailed the opening.
 @available(macOS 26, *)
-private struct Backdrop: View {
-    let theme: IslandTheme
-    let island: CGSize
-    let notch: CGSize
-    let opening: Animation
-    /// Mounted as the island opens: a new Animatable view has nothing to animate from, so the glass starts
-    /// at the notch's size and grows on the island's own spring (else it'd sit at full size, its edge
-    /// showing inside the island's outline on the bounce).
-    @State private var grown = false
-
-    var body: some View {
-        SystemGlass(clear: theme == .glass, island: grown ? island : notch, notchHeight: notch.height)
-            .allowsHitTesting(false)
-            .onAppear { withAnimation(opening) { grown = true } }
-    }
-}
-
-/// The glass lights and bends what's behind it at its own edges, so it must end where the island ends:
-/// as big as the whole panel, its edges were cut off and only the flat blur of its middle showed (glass
-/// over colourful windows, near black over plain ones). The view stays panel-sized; the glass inside it
-/// takes the island's size on every frame of the spring (Animatable), so the two never drift apart.
-@available(macOS 26, *)
-private struct SystemGlass: NSViewRepresentable, @MainActor Animatable {
+private struct GrowingGlass: View, @MainActor Animatable {
+    let themed: Bool
+    let shown: Bool
     let clear: Bool
     var island: CGSize
     let notchHeight: CGFloat
@@ -573,6 +558,30 @@ private struct SystemGlass: NSViewRepresentable, @MainActor Animatable {
         get { AnimatablePair(island.width, island.height) }
         set { island = CGSize(width: newValue.first, height: newValue.second) }
     }
+
+    var body: some View {
+        ZStack {
+            // Until the island has shrunk back: a view on its way out gets no more sizes, and the glass stayed big.
+            if themed, shown || island.height > notchHeight * 1.1 + 6 { // past the closed island grown under the pointer
+                SystemGlass(clear: clear, island: island, notchHeight: notchHeight)
+                    .opacity(shown ? 1 : 0).animation(.easeOut(duration: 0.25), value: shown)
+                    .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.25)), removal: .identity))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .allowsHitTesting(false)
+    }
+}
+
+/// The glass lights and bends what's behind it at its own edges, so it must end where the island ends:
+/// as big as the whole panel, its edges were cut off and only the flat blur of its middle showed (glass
+/// over colourful windows, near black over plain ones). The view stays panel-sized; the glass inside it
+/// takes the island's size on every frame of the spring, so the two never drift apart (GrowingGlass).
+@available(macOS 26, *)
+private struct SystemGlass: NSViewRepresentable {
+    let clear: Bool
+    let island: CGSize
+    let notchHeight: CGFloat
 
     final class Holder: NSView {
         let glass = NSGlassEffectView()

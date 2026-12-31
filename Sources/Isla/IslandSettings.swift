@@ -35,6 +35,8 @@ enum AppLinks {
 struct SettingsWidget: View {
     let model: IslandModel
     @AppStorage("calendarApp") private var calendarApp = "apple"
+    @AppStorage("calendarView") private var calendarView = CalendarMode.list
+    @AppStorage("calendarHidesEvents") private var calendarHidesEvents = false
     // QA: ISLA_SECTION=appearance… opens Ajustes on that section, for screenshots.
     @State private var section = QA.env["ISLA_SECTION"].flatMap(SettingsSection.init(rawValue:)) ?? .general
 
@@ -156,6 +158,8 @@ struct SettingsWidget: View {
             model.pasteDirectly = false
             model.clearMenus = false
             calendarApp = "apple"
+            calendarView = .list
+            calendarHidesEvents = false
             model.calendar.showAll()
             model.rememberClipboard = false
             model.clockSeconds = false
@@ -179,7 +183,7 @@ struct SettingsWidget: View {
         model.tabOrder == IslandTab.rowTabs && model.systemOrder == SystemSection.allCases && model.hiddenTabs == IslandModel.defaultHidden
             && model.rightTabs == IslandModel.defaultRightTabs
             && model.heights == .standard && model.hoverTabs && model.openOnClick && model.haptics && model.showClipboardOnCopy && model.globalShortcuts
-            && !model.finderCut && !model.pasteDirectly && !model.clearMenus && calendarApp == "apple" && model.calendar.hidden.isEmpty && !model.rememberClipboard && !model.clockSeconds && !model.coverFlow && model.theme == .classic && model.shelfBadge && model.volumeNotice && !model.lyrics && !model.agentUsage && !model.realVisualizer
+            && !model.finderCut && !model.pasteDirectly && !model.clearMenus && calendarApp == "apple" && calendarView == .list && !calendarHidesEvents && model.calendar.hidden.isEmpty && !model.rememberClipboard && !model.clockSeconds && !model.coverFlow && model.theme == .classic && model.shelfBadge && model.volumeNotice && !model.lyrics && !model.agentUsage && !model.realVisualizer
     }
 
     @ViewBuilder private var appearance: some View {
@@ -240,7 +244,7 @@ struct SettingsWidget: View {
         permission("music.note", tr("Automatización", "Automation"),
                    tr("Música, Spotify, Finder y Notas: portada, controles, Estante y guardar notas", "Music, Spotify, Finder and Notes: artwork, controls, Shelf and saving notes"))
         permission("calendar", tr("Calendarios y Recordatorios", "Calendars and Reminders"),
-                   tr("Tu próximo evento y los recordatorios de hoy", "Your next event and today’s reminders"))
+                   tr("Ver tus eventos, añadir los que escribes y los recordatorios de hoy", "Seeing your events, adding the ones you write, and today’s reminders"))
         permission("camera.fill", tr("Cámara", "Camera"), tr("La pestaña Espejo; no graba nada", "The Mirror tab; nothing is recorded"))
         permission("keyboard", tr("Accesibilidad", "Accessibility"), tr("Solo si la activas: cortar con ⌘X, pegar directo, no tapar los menús y los botones de otras apps de música", "Only if you turn it on: cutting with ⌘X, pasting directly, keeping clear of menus and the buttons for other music apps"))
         HStack(spacing: 8) {

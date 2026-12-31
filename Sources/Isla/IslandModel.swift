@@ -105,6 +105,7 @@ enum IslandAlert: Equatable {
 final class IslandModel {
     var expanded = false {
         didSet {
+            if !expanded { staysOpen = false }
             if !expanded, !exitWatch.isEmpty { stopExitWatch(); hovering = false } // its exit came before
             // Click to open: closed under the pointer, it waits a little bigger again; open, it isn't "peeking".
             if expanded, !oldValue { openedAt = NSEvent.mouseLocation; openedTime = .now } // see hoverTab
@@ -648,7 +649,11 @@ final class IslandModel {
     }
 
     /// Only a menu opened from the open island under the pointer counts (not the menu bar's own menu).
-    func menuOpened() { menuOpen = expanded && hovering; menuToken += 1 }
+    func menuOpened() { menuOpen = expanded && hovering; menuToken += 1; menuHeight = openHeight() }
+    @ObservationIgnored private var menuHeight: CGFloat = 0
+    @ObservationIgnored var openHeight: () -> CGFloat = { 0 }
+    /// Open with the pointer away: no exit closes it until the pointer has come back.
+    @ObservationIgnored private var staysOpen = false
 
     /// While it's open the pointer counts as still over the island, so the peek and alert timers wait too.
     /// Closed: if the pointer ended up outside, close, unless a peek (Ajustes… from the island's own menu) runs.
@@ -663,7 +668,15 @@ final class IslandModel {
             guard let self, self.menuOpen, self.menuToken == token else { return } // another menu opened meanwhile
             self.menuOpen = false
             guard !self.cursorInIsland() else { return }
-            if self.peekReturn != nil { self.hovering = false } else { self.hover(false) }
+            // What you picked made the island shorter and left the pointer outside: that isn't leaving. It stays
+            // open until you come back and leave, as after picking a color.
+            if self.peekReturn != nil {
+                self.hovering = false
+            } else if self.openHeight() < self.menuHeight - 0.5 {
+                self.hovering = false
+                self.staysOpen = true
+                if self.calendar.draft.isEmpty { self.onHoverExpandedChange?(false) } // the keyboard goes back to your app
+            } else { self.hover(false) }
         }
     }
     @ObservationIgnored private var menuToken = 0
@@ -683,6 +696,8 @@ final class IslandModel {
 
     func hover(_ inside: Bool, force: Bool = false) {
         if !inside && menuOpen { return } // the pointer went into the menu, not away
+        if !inside && staysOpen && !force { return } // a late exit from the menu's own shrink
+        staysOpen = false
         stopExitWatch()
         // An exit with the pointer still on the island isn't one: typing hides the cursor and the island
         // resizes as you type (Herramientas), and either can end SwiftUI's hover. No exit comes later

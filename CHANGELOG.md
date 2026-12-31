@@ -2,6 +2,13 @@
 
 English first; [en español más abajo](#espanol).
 
+## 0.24
+
+- **Week, month and year in the Calendar tab,** besides today and tomorrow. The week shows each day's events; the month, colored dots on the days that have something and the events of the one you click, or only the calendar, across the whole island; the year, its twelve months to jump to one. Today is in red, and the Today button brings you back.
+- **New events in one phrase:** press + and write "Meeting tomorrow 3 pm" or "Dentist on friday from 9 to 10:30". You see what it understood before creating it, and can undo it.
+- **Its own calendar:** those events go to a calendar called Dynamic Notch in your iCloud, so they're on your iPhone too, or on this Mac if you don't use iCloud.
+- **Fixed:** with the Blur and Glass themes, the outline fell behind when the island shrank.
+
 ## 0.23
 
 - **Several displays:** rest the pointer (or a file you're dragging) at the top centre of another display, like an iPad with Sidecar, and Dynamic Notch moves there. Do the same at the notch to bring it back. Before, it stayed on the notch while the Mac's own display was on.
@@ -123,6 +130,13 @@ English first; [en español más abajo](#espanol).
 <a id="espanol"></a>
 
 ## Español
+
+## 0.24
+
+- **Semana, mes y año en la pestaña Calendario,** además de hoy y mañana. La semana muestra los eventos de cada día; el mes, puntos de color en los días que tienen algo y los eventos del que pulses, o solo el calendario, a todo lo ancho; el año, sus doce meses para saltar a uno. Hoy va en rojo, y el botón Hoy te trae de vuelta.
+- **Eventos nuevos en una frase:** pulsa + y escribe «Reunión mañana 3 pm» o «Dentista el viernes de 9 a 10:30». Ves lo que entendió antes de crearlo, y puedes deshacerlo.
+- **Su propio calendario:** esos eventos van a un calendario llamado Dynamic Notch en tu iCloud, así que también están en tu iPhone, o en este Mac si no usas iCloud.
+- **Corregido:** con los temas Desenfoque y Cristal, el borde se quedaba atrás cuando la isla encogía.
 
 ## 0.23
 
