@@ -49,6 +49,10 @@ A menu bar app (no Dock icon) that blends into the notch and opens with an anima
 
 <p align="center"><img src="docs/en/shelf.gif" width="680" alt="The Shelf: three images selected and converted to HEIC one after another, then the list view with whole names and file kinds"></p>
 
+**Calendar:** see your week, month or year, hide the events to leave only the month, and add one by writing "Dinner with Ana tomorrow 8 pm".
+
+<p align="center"><img src="docs/en/calendar.gif" width="680" alt="The Calendar tab: the week, the month with and without its events, a new event written in one phrase, and the year"></p>
+
 **Focus:** work in rounds of 25 + 5 or 50 + 10 minutes from the Timer tab. An alert tells you when to rest, and the time left stays beside the notch.
 
 <p align="center"><img src="docs/en/focus.gif" width="680" alt="Focus in the Timer tab: choosing a session, the second round counting down, the alert to take a break, the break, and the time left beside the closed notch"></p>

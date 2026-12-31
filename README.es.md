@@ -49,6 +49,10 @@ Una app de barra de menú (sin icono en el Dock) que se funde con el notch y se 
 
 <p align="center"><img src="docs/estante.gif" width="680" alt="El Estante: tres imágenes seleccionadas que se convierten a HEIC una tras otra y, después, la vista de lista con los nombres completos y el tipo de archivo"></p>
 
+**Calendario:** mira tu semana, tu mes o tu año, oculta los eventos para dejar solo el mes y añade uno escribiendo «Cena con Ana mañana 8 pm».
+
+<p align="center"><img src="docs/calendario.gif" width="680" alt="La pestaña Calendario: la semana, el mes con y sin sus eventos, un evento nuevo escrito en una frase y el año"></p>
+
 **Enfoque:** trabaja en rondas de 25 + 5 o 50 + 10 minutos desde la pestaña Temporizador. Un aviso te dice cuándo descansar y el tiempo que queda se ve junto al notch.
 
 <p align="center"><img src="docs/enfoque.gif" width="680" alt="Enfoque en la pestaña Temporizador: elegir una sesión, la segunda ronda en marcha, el aviso para descansar, el descanso y el tiempo que queda junto al notch cerrado"></p>
